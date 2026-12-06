@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,23 +21,49 @@ from src.utils.latex_utils import sanitize_latex, try_compile, validate_latex  #
 from src.training.train import SYSTEM_PROMPT  # noqa: E402
 
 
-def generate_latex(prompt: str, model_name: str, adapter: str | None,
-                   max_new_tokens: int = 1024) -> str:
+@lru_cache(maxsize=1)
+def load_generator(model_name: str, adapter: str | None = None):
+    """Cache one CPU generator and attach an optional adapter exactly once."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(adapter or model_name)
+    base_name = model_name
+    if adapter:
+        from peft import PeftConfig
+
+        base_name = PeftConfig.from_pretrained(adapter).base_model_name_or_path
+    tokenizer = AutoTokenizer.from_pretrained(adapter or base_name)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
-    model = AutoModelForCausalLM.from_pretrained(
-        adapter or model_name, torch_dtype=torch.float32
-    )
+    # Loading the adapter directory as the base can auto-attach its adapter in
+    # Transformers. Always load its declared base first to avoid double LoRA.
+    model = AutoModelForCausalLM.from_pretrained(base_name, torch_dtype=torch.float32)
     if adapter:
         from peft import PeftModel
 
         model = PeftModel.from_pretrained(model, adapter)
     model.eval()
+    return tokenizer, model
 
+
+def generation_budget(prompt_tokens: int, context_length: int, requested: int) -> int:
+    if requested < 1:
+        raise ValueError('max_new_tokens must be positive')
+    remaining = context_length - prompt_tokens
+    if remaining <= 0:
+        raise ValueError(f'Prompt uses {prompt_tokens} tokens; model context is {context_length}. Shorten the prompt.')
+    return min(requested, remaining)
+
+
+def generate_latex(prompt: str, model_name: str, adapter: str | None,
+                   max_new_tokens: int = 1024) -> str:
+    import torch
+
+    if not prompt.strip():
+        raise ValueError('Please enter a prompt')
+    if max_new_tokens < 1:
+        raise ValueError('max_new_tokens must be positive')
+    tokenizer, model = load_generator(model_name, adapter)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": prompt},
@@ -47,10 +74,14 @@ def generate_latex(prompt: str, model_name: str, adapter: str | None,
         )
     else:
         text = f"Prompt: {prompt}\nLaTeX:\n"
-    inputs = tokenizer(text, return_tensors="pt")
+    inputs = tokenizer(text, return_tensors="pt", add_special_tokens=False)
+    context_length = getattr(model.config, 'max_position_embeddings', None) or getattr(model.config, 'n_positions', None)
+    if context_length is None:
+        raise ValueError('Model does not declare a context length')
+    budget = generation_budget(inputs['input_ids'].shape[1], context_length, max_new_tokens)
     with torch.no_grad():
         gen = model.generate(
-            **inputs, max_new_tokens=max_new_tokens,
+            **inputs, max_new_tokens=budget,
             do_sample=False, pad_token_id=tokenizer.pad_token_id,
         )
     raw = tokenizer.decode(gen[0][inputs["input_ids"].shape[1]:],
@@ -71,6 +102,7 @@ def main() -> int:
 
     code = generate_latex(args.prompt, args.model, args.adapter,
                           args.max_new_tokens)
+    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(code, encoding="utf-8")
     print(f"wrote {args.output} ({len(code)} chars)")
 

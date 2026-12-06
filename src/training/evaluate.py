@@ -27,11 +27,9 @@ sys.path.insert(0, str(ROOT))
 
 from src.utils.latex_utils import (  # noqa: E402
     find_tex_engine,
-    sanitize_latex,
     try_compile,
     validate_latex,
 )
-from src.training.train import SYSTEM_PROMPT  # noqa: E402
 
 
 def load_jsonl(path: str) -> list[dict]:
@@ -45,43 +43,10 @@ def load_jsonl(path: str) -> list[dict]:
 
 
 def generate_all(records, model_name, adapter, max_new_tokens, limit):
-    import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from src.inference.generate import generate_latex
 
-    tokenizer = AutoTokenizer.from_pretrained(adapter or model_name)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-    model = AutoModelForCausalLM.from_pretrained(
-        adapter or model_name, torch_dtype=torch.float32
-    )
-    if adapter:
-        from peft import PeftModel
-
-        model = PeftModel.from_pretrained(model, adapter)
-    model.eval()
-
-    outputs = []
-    for rec in records[:limit]:
-        messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": rec["prompt"]},
-        ]
-        if tokenizer.chat_template:
-            text = tokenizer.apply_chat_template(
-                messages, tokenize=False, add_generation_prompt=True
-            )
-        else:
-            text = f"Prompt: {rec['prompt']}\nLaTeX:\n"
-        inputs = tokenizer(text, return_tensors="pt")
-        with torch.no_grad():
-            gen = model.generate(
-                **inputs, max_new_tokens=max_new_tokens,
-                do_sample=False, pad_token_id=tokenizer.pad_token_id,
-            )
-        out = tokenizer.decode(gen[0][inputs["input_ids"].shape[1]:],
-                               skip_special_tokens=True)
-        outputs.append(sanitize_latex(out))
-    return outputs
+    return [generate_latex(rec['prompt'], model_name, adapter, max_new_tokens)
+            for rec in records[:limit]]
 
 
 def bleu_score(refs: list[str], hyps: list[str]) -> float | None:

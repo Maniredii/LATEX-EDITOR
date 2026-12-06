@@ -174,3 +174,28 @@ cover the full 927-prompt v2 test and a 96-prompt unseen-wording probe. The save
 stage-5 checkpoint reached 927/927 on the former and 89/96 on the latter;
 these adaptively inspected synthetic sets are not an independent production
 benchmark. See [expanded results and evaluation boundaries](docs/expanded-training-results.md).
+
+## Fresh generalization check and trained-model demo
+
+The new, separately assembled 48-example probe exposed the current model's
+limits: **0/48 exact matches** and **26/48 structurally valid outputs** on unseen
+vocabulary, math, tables and two-section requests. It has not been used for
+training. See [the baseline and limitations](docs/fresh-benchmark-results.md).
+These results qualify—not replace—the high scores on familiar templates.
+
+```bash
+# Uses the saved stage-5 checkpoint when available
+OMP_NUM_THREADS=2 python src/inference/app.py
+
+# Reproduce the fresh audit
+python scripts/evaluate_compact.py --model outputs/small-training-stage5 \
+  --data data/benchmarks/generalization-v1.jsonl --limit 48 \
+  --output outputs/small-training-stage5/fresh-benchmark-v1.json
+```
+
+The demo includes supported-task examples and downloadable `.tex` files, caches
+one model between requests, and bounds generation to its context window.
+PDF compilation is disabled unless explicitly enabled with `--enable-compilation`.
+Only enable it for trusted input in an isolated environment: disabling shell
+escape does not make TeX a sandbox. A CPU-only GitHub Actions workflow now runs
+unit tests and checks frozen benchmark reproducibility without model downloads.

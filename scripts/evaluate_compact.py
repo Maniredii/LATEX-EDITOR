@@ -24,6 +24,18 @@ def summarize(samples):
     }}
 
 
+def output_layout(code):
+    if r'\begin{tabular}' in code:
+        return 'table'
+    if r'\begin{itemize}' in code:
+        return 'bullets'
+    if r'\[' in code:
+        return 'display_math'
+    if len(re.findall(r'\\section\{', code)) > 1:
+        return 'two_sections'
+    return 'paragraph'
+
+
 def challenge_prompt(record):
     code = record['latex_code']
     def field(name):
@@ -63,22 +75,25 @@ def main():
             ids = model.generate(**inputs, max_new_tokens=budget, do_sample=False)
         text = tok.decode(ids[0][inputs['input_ids'].shape[1]:], skip_special_tokens=True)
         ref = record['latex_code']
-        sample = {'prompt': prompt, 'output': text, 'reference': ref,
+        sample = {'bucket': record.get('bucket', 'default'), 'prompt': prompt, 'output': text, 'reference': ref,
                   'exact_match': text.strip() == ref.strip(),
                   'structurally_valid': validate_latex(text)[0],
-                  'layout_match': ('\\begin{itemize}' in text) == ('\\begin{itemize}' in ref)}
+                  'layout_match': output_layout(text) == output_layout(ref)}
         for name, pattern in [('class', r'\\documentclass(?:\[[^]]*\])?\{([^}]*)\}')]+[
             (name, r'\\' + name + r'\{([^}]*)\}') for name in ('title', 'author', 'section')
         ]:
             sample[name+'_match'] = re.findall(pattern, text) == re.findall(pattern, ref)
         samples.append(sample)
     report = {'model': args.model, 'data': args.data, 'challenge': args.challenge,
-              'summary': summarize(samples), 'samples': samples,
+              'summary': summarize(samples),
+              'by_bucket': {bucket: summarize([s for s in samples if s['bucket'] == bucket])
+                            for bucket in sorted({s['bucket'] for s in samples})},
+              'samples': samples,
               'limitations': 'Synthetic compact templates; challenge changes wording only, not expected documents.'}
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2)+'\n')
-    print(json.dumps(report['summary'], indent=2))
+    print(json.dumps({'summary': report['summary'], 'by_bucket': report['by_bucket']}, indent=2))
 
 
 if __name__ == '__main__':

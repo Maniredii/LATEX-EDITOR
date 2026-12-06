@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "examples": 48,
+  "sha256": "2d672ec0317d25dfed74175411854e3d64b904d4b60efba2ea702dd77e659b8c",
+  "provenance": "Original programmatic examples. No external sources or personal data.",
+  "policy": "Evaluation only. Do not train on these prompts or targets.",
+  "buckets": [
+    "unseen_vocabulary",
+    "display_math",
+    "table",
+    "two_sections"
+  ],
+  "limitations": "Small synthetic probe. Exact match is stricter than rendering equivalence. No TeX compilation."
+}
