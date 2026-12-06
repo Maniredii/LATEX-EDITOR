@@ -85,3 +85,28 @@ def test_sanitize_strips_fences_and_prose():
     assert cleaned.rstrip().endswith(r"\end{document}")
     ok, errors = validate_latex(cleaned)
     assert ok, errors
+
+
+def test_compile_pdf_returns_bytes_and_uses_selected_engine(monkeypatch):
+    from types import SimpleNamespace
+    from src.utils import latex_utils
+    def run(command, **kwargs):
+        assert command[0] == 'xelatex'
+        assert '-no-shell-escape' in command
+        Path(kwargs['cwd'], 'document.pdf').write_bytes(b'%PDF-test')
+        return SimpleNamespace(returncode=0, stdout='ok', stderr='')
+    monkeypatch.setattr(latex_utils.subprocess, 'run', run)
+    assert latex_utils.compile_pdf(VALID_DOC, engine='xelatex') == (b'%PDF-test', 'ok')
+
+
+def test_compile_handles_unavailable_engine_and_timeout(monkeypatch):
+    from src.utils import latex_utils
+    def unavailable(*args, **kwargs):
+        raise FileNotFoundError('missing binary')
+    monkeypatch.setattr(latex_utils.subprocess, 'run', unavailable)
+    success, log = latex_utils.try_compile(VALID_DOC, engine='missing')
+    assert not success and 'could not run' in log
+    def timeout(*args, **kwargs):
+        raise latex_utils.subprocess.TimeoutExpired('tex', 1)
+    monkeypatch.setattr(latex_utils.subprocess, 'run', timeout)
+    assert latex_utils.compile_pdf(VALID_DOC, engine='tex')[0] is None

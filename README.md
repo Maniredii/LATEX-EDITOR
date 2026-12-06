@@ -132,3 +132,86 @@ A local 200-step run reduced held-out response loss from 6.0729 to 0.1648.
 The sample had valid LaTeX structure but did **not** follow the requested topic,
 author or section. This demonstrates format learning, not reliable instruction
 following. These template-only validation results are not a production benchmark.
+
+### Continue training a saved tiny model
+
+```bash
+python scripts/train_small.py --resume-from outputs/small-training \
+  --output-dir outputs/small-training-stage2 --steps 1000 --learning-rate 0.0005
+```
+
+Continuation reuses saved weights, tokenizer and data, with a fresh optimizer.
+The script evaluates all 16 held-out prompts before and after training and
+records exact-match, per-field accuracy and structural validity. The measured
+second-stage run improved exact match from 0/16 to 16/16 on this narrow task;
+see [the results and limitations](docs/small-training-results.md).
+
+### Collect more synthetic data and train
+
+```bash
+python scripts/collect_small_data.py
+python scripts/train_small.py --resume-from outputs/small-training-stage2 \
+  --data-dir data/processed/compact-v1 \
+  --output-dir outputs/small-training-stage3 --steps 2000 --learning-rate 0.0005
+```
+
+This assembles 1,152 original synthetic pairs for compact articles, reports and
+books, grouped by target to prevent train/validation/test duplication. The
+measured run achieved 98/117 exact-match test outputs; all test outputs passed
+structural checks. See [data provenance, results and limitations](docs/compact-training-results.md).
+
+### Expanded training and prompt generalization
+
+After stages 1–3, reproduce the next two CPU cycles with fresh output paths:
+
+```bash
+bash scripts/run_more_training.sh
+```
+
+This assembles 9,216 v2 pairs and 18,432 v3 pairs, then trains for 3,000 + 2,000
+additional steps with 25% previous-training-data replay. Generation audits
+cover the full 927-prompt v2 test and a 96-prompt unseen-wording probe. The saved
+stage-5 checkpoint reached 927/927 on the former and 89/96 on the latter;
+these adaptively inspected synthetic sets are not an independent production
+benchmark. See [expanded results and evaluation boundaries](docs/expanded-training-results.md).
+
+## Fresh generalization check and trained-model demo
+
+The new, separately assembled 48-example probe exposed the current model's
+limits: **0/48 exact matches** and **26/48 structurally valid outputs** on unseen
+vocabulary, math, tables and two-section requests. It has not been used for
+training. See [the baseline and limitations](docs/fresh-benchmark-results.md).
+These results qualify—not replace—the high scores on familiar templates.
+
+```bash
+# Uses the saved stage-5 checkpoint when available
+OMP_NUM_THREADS=2 python src/inference/app.py
+
+# Reproduce the fresh audit
+python scripts/evaluate_compact.py --model outputs/small-training-stage5 \
+  --data data/benchmarks/generalization-v1.jsonl --limit 48 \
+  --output outputs/small-training-stage5/fresh-benchmark-v1.json
+```
+
+The demo includes supported-task examples and downloadable `.tex` files, caches
+one model between requests, and bounds generation to its context window.
+PDF compilation is disabled unless explicitly enabled with `--enable-compilation`.
+Only enable it for trusted input in an isolated environment: disabling shell
+escape does not make TeX a sandbox. A CPU-only GitHub Actions workflow now runs
+unit tests and checks frozen benchmark reproducibility without model downloads.
+
+### Folio workspace UI
+
+The demo now uses a responsive two-panel workspace with local-only styling:
+
+- Guided article/report/book briefs with editable prompts and three working starters.
+- Syntax-highlighted, editable source with built-in copy/download controls.
+- A document outline (explicitly not a rendered PDF), line/character statistics,
+  and contextual generation/error states.
+- Edit-aware exports: changing source clears stale file links; **Re-check & export**
+  validates and exports the current text. **Clear draft** resets the output.
+- Accessible field labels, visible focus indicators, mobile stacking and an
+  experimental-model notice. No remote fonts or external design assets.
+
+Run `python src/inference/app.py` and open the live preview. These are interface
+improvements only; the model's limitations and opt-in PDF policy are unchanged.

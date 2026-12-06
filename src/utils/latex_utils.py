@@ -150,35 +150,41 @@ def find_tex_engine() -> str | None:
     return None
 
 
-def try_compile(
+def compile_pdf(
     code: str, timeout: int = 60, engine: str | None = None
-) -> tuple[bool, str]:
-    """Compile ``code`` with a local TeX engine.
+) -> tuple[bytes | None, str]:
+    """Compile once and return PDF bytes plus the log.
 
-    Returns ``(success, log)``. If no engine is installed, returns
-    ``(False, "no TeX engine available")``.
+    Shell escape is disabled, but TeX is NOT a security sandbox. Only compile
+    trusted input on an isolated machine. The demo disables this by default.
     """
     engine = engine or find_tex_engine()
     if engine is None:
-        return False, "no TeX engine available (install texlive)"
-
+        return None, "no TeX engine available (install texlive)"
     with tempfile.TemporaryDirectory() as tmp:
-        tex_path = Path(tmp) / "document.tex"
-        tex_path.write_text(code, encoding="utf-8")
+        Path(tmp, "document.tex").write_text(code, encoding="utf-8")
         try:
             proc = subprocess.run(
-                [engine, "-interaction=nonstopmode", "-halt-on-error",
+                [engine, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
                  "document.tex"],
-                cwd=tmp,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
+                cwd=tmp, capture_output=True, text=True, timeout=timeout,
             )
         except subprocess.TimeoutExpired:
-            return False, f"{engine} timed out after {timeout}s"
+            return None, f"{engine} timed out after {timeout}s"
+        except OSError as exc:
+            return None, f"could not run {engine}: {exc}"
+        log_path = Path(tmp, "document.log")
+        log = (log_path.read_text(encoding="utf-8", errors="ignore")
+               if log_path.exists() else proc.stdout + proc.stderr)
+        pdf_path = Path(tmp, "document.pdf")
+        if proc.returncode == 0 and pdf_path.exists():
+            return pdf_path.read_bytes(), log
+        return None, log
 
-        log_path = Path(tmp) / "document.log"
-        log = log_path.read_text(encoding="utf-8", errors="ignore") \
-            if log_path.exists() else proc.stdout + proc.stderr
-        pdf_exists = (Path(tmp) / "document.pdf").exists()
-        return proc.returncode == 0 and pdf_exists, log
+
+def try_compile(
+    code: str, timeout: int = 60, engine: str | None = None
+) -> tuple[bool, str]:
+    """Return compilation success and log. Compile only trusted LaTeX."""
+    pdf, log = compile_pdf(code, timeout=timeout, engine=engine)
+    return pdf is not None, log
