@@ -12,3 +12,6 @@ data/processed/*.jsonl
 *.synctex.gz
 .env
 .ipynb_checkpoints/
+
+# Collected synthetic datasets and manifests
+data/processed/compact-*/

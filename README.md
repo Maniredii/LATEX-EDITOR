@@ -145,3 +145,17 @@ The script evaluates all 16 held-out prompts before and after training and
 records exact-match, per-field accuracy and structural validity. The measured
 second-stage run improved exact match from 0/16 to 16/16 on this narrow task;
 see [the results and limitations](docs/small-training-results.md).
+
+### Collect more synthetic data and train
+
+```bash
+python scripts/collect_small_data.py
+python scripts/train_small.py --resume-from outputs/small-training-stage2 \
+  --data-dir data/processed/compact-v1 \
+  --output-dir outputs/small-training-stage3 --steps 2000 --learning-rate 0.0005
+```
+
+This assembles 1,152 original synthetic pairs for compact articles, reports and
+books, grouped by target to prevent train/validation/test duplication. The
+measured run achieved 98/117 exact-match test outputs; all test outputs passed
+structural checks. See [data provenance, results and limitations](docs/compact-training-results.md).
