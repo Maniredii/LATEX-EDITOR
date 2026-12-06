@@ -159,3 +159,18 @@ This assembles 1,152 original synthetic pairs for compact articles, reports and
 books, grouped by target to prevent train/validation/test duplication. The
 measured run achieved 98/117 exact-match test outputs; all test outputs passed
 structural checks. See [data provenance, results and limitations](docs/compact-training-results.md).
+
+### Expanded training and prompt generalization
+
+After stages 1–3, reproduce the next two CPU cycles with fresh output paths:
+
+```bash
+bash scripts/run_more_training.sh
+```
+
+This assembles 9,216 v2 pairs and 18,432 v3 pairs, then trains for 3,000 + 2,000
+additional steps with 25% previous-training-data replay. Generation audits
+cover the full 927-prompt v2 test and a 96-prompt unseen-wording probe. The saved
+stage-5 checkpoint reached 927/927 on the former and 89/96 on the latter;
+these adaptively inspected synthetic sets are not an independent production
+benchmark. See [expanded results and evaluation boundaries](docs/expanded-training-results.md).

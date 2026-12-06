@@ -24,7 +24,12 @@ def main():
     parser.add_argument('--resume-from', help='Continue saved weights/tokenizer/data with a fresh optimizer')
     parser.add_argument('--learning-rate', type=float, default=0.001)
     parser.add_argument('--data-dir', help='Use train/val/test JSONL from a collected dataset')
+    parser.add_argument('--eval-limit', type=int, default=0, help='Fixed generation sample size per split; 0 means all')
+    parser.add_argument('--eval-every', type=int, default=25)
+    parser.add_argument('--replay-dir', help='Replay only train.jsonl; evaluate retention on val.jsonl')
     args = parser.parse_args()
+    if args.eval_limit < 0 or args.eval_every < 1:
+        parser.error('eval-limit must be nonnegative and eval-every positive')
     if args.steps < 1:
         parser.error('--steps must be positive')
     torch.set_num_threads(2)
@@ -85,6 +90,16 @@ def main():
         target_sets = [{r['latex_code'] for r in rows} for rows in (train, val, test)]
         if any(target_sets[i] & target_sets[j] for i, j in ((0, 1), (0, 2), (1, 2))):
             parser.error('Dataset has overlapping LaTeX targets across splits')
+    replay, retention = [], []
+    if args.replay_dir:
+        replay_path = Path(args.replay_dir)
+        replay = [json.loads(line) for line in (replay_path / 'train.jsonl').read_text().splitlines()]
+        retention = [json.loads(line) for line in (replay_path / 'val.jsonl').read_text().splitlines()]
+        forbidden = {r['latex_code'] for r in val + test + retention}
+        if any(r['latex_code'] in forbidden for r in replay):
+            parser.error('Replay training overlaps evaluation targets')
+        if len(replay) < 2:
+            parser.error('Replay needs at least 2 rows')
     if len(train) < 8 or not val:
         parser.error('Need at least 8 training and 1 validation examples')
     def encode(r):
@@ -112,20 +127,27 @@ def main():
             pad_token_id=tok.pad_token_id,
         ))
     # Validate every example before starting (never silently truncate targets).
-    for row in train + val + test:
+    for row in train + val + test + replay + retention:
         encode(row)
-    heldout = batch(val)
+    # Bound validation memory; weight chunk losses by supervised token count.
+    heldout_batches = [batch(val[i:i+16]) for i in range(0, len(val), 16)]
     def validation_loss():
         model.eval()
+        total, tokens = 0.0, 0
         with torch.no_grad():
-            return model(**heldout).loss.item()
+            for heldout in heldout_batches:
+                n = (heldout['labels'][:, 1:] != -100).sum().item()
+                total += model(**heldout).loss.item() * n
+                tokens += n
+        return total / tokens
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from src.utils.latex_utils import validate_latex
 
     def generation_metrics(rows):
         model.eval()
         samples = []
-        for record in rows:
+        selected = rows[:args.eval_limit] if args.eval_limit else rows
+        for record in selected:
             inputs = tok(prefix(record), return_tensors='pt', add_special_tokens=False)
             with torch.no_grad():
                 generated = model.generate(**inputs, max_new_tokens=150, do_sample=False)
@@ -142,7 +164,7 @@ def main():
             })
         count = len(samples)
         return {
-            'count': count,
+            'count': count, 'available_examples': len(rows),
             'structural_validity': sum(s['structurally_valid'] for s in samples) / count,
             'exact_match_rate': sum(s['exact_match'] for s in samples) / count,
             'field_accuracy': {f: sum(s['fields_match'][f] for s in samples) / count
@@ -152,6 +174,7 @@ def main():
 
     before = validation_loss()
     generation_before = generation_metrics(val)
+    retention_before = generation_metrics(retention) if retention else None
     print('Generation before:', {k: v for k, v in generation_before.items() if k != 'samples'}, flush=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     start = time.monotonic()
@@ -161,11 +184,12 @@ def main():
     for step in range(1, args.steps + 1):
         model.train()
         optimizer.zero_grad(set_to_none=True)
-        loss = model(**batch(rng.sample(train, 8))).loss
+        rows = rng.sample(train, 6) + rng.sample(replay, 2) if replay else rng.sample(train, 8)
+        loss = model(**batch(rows)).loss
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
-        if step == 1 or step % 25 == 0 or step == args.steps:
+        if step == 1 or step % args.eval_every == 0 or step == args.steps:
             point = {'step': step, 'train_loss': loss.item(), 'validation_loss': validation_loss()}
             history.append(point)
             print(json.dumps(point), flush=True)
@@ -173,6 +197,9 @@ def main():
     elapsed = time.monotonic() - start
     generation_after = generation_metrics(val)
     test_after = generation_metrics(test) if test else None
+    retention_after = generation_metrics(retention) if retention else None
+    if retention_after:
+        print('Retention after:', {k: v for k, v in retention_after.items() if k != 'samples'}, flush=True)
     if test_after:
         print('Final test:', {k: v for k, v in test_after.items() if k != 'samples'}, flush=True)
     print('Generation after:', {k: v for k, v in generation_after.items() if k != 'samples'}, flush=True)
@@ -191,6 +218,10 @@ def main():
         'kind': 'tiny randomly initialized GPT-2, full-parameter CPU training',
         'resume_from': args.resume_from, 'optimizer_restarted': bool(args.resume_from),
         'learning_rate': args.learning_rate, 'data_dir': args.data_dir,
+        'eval_limit': args.eval_limit, 'eval_every': args.eval_every,
+        'replay_dir': args.replay_dir, 'replay_examples': len(replay),
+        'replay_fraction': 0.25 if replay else 0.0,
+        'retention_before': retention_before, 'retention_after': retention_after,
         'test_after': test_after, 'test_examples': len(test),
         'generation_before': generation_before, 'generation_after': generation_after,
         'seed': 42, 'parameters': model.num_parameters(), 'steps': args.steps,
