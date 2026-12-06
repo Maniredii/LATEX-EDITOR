@@ -116,3 +116,19 @@ back from BF16 to FP16 on GPUs such as the T4.
   model weights. No production adapter is included.
 - Full Qwen GPU training and PDF compilation have not been verified here:
   this sandbox has no GPU or TeX engine and cannot access HuggingFace.
+
+## Small offline CPU training
+
+```bash
+python scripts/train_small.py --steps 200
+```
+
+No model download is required. This trains a 290,112-parameter GPT-2 from
+scratch on 112 short synthetic articles, with 16 held-out template combinations.
+Weights, tokenizer, data, a generated sample and `results.json` are saved to
+`outputs/small-training/` (ignored by Git).
+
+A local 200-step run reduced held-out response loss from 6.0729 to 0.1648.
+The sample had valid LaTeX structure but did **not** follow the requested topic,
+author or section. This demonstrates format learning, not reliable instruction
+following. These template-only validation results are not a production benchmark.
