@@ -1,0 +1,46 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\title{Invoice {{{INVOICE_NUMBER}}}}
+\author{{{COMPANY}}}
+\date{{{DATE}}}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{From:} {{COMPANY}}, {{ADDRESS}} \\
+\textbf{To:} {{CLIENT}}, {{CLIENT_ADDRESS}} \\
+\textbf{Invoice No.:} {{{INVOICE_NUMBER}}} \\
+\textbf{Due Date:} {{DUE_DATE}}
+
+\vspace{1em}
+
+\begin{table}[h]
+\centering
+\caption{Billable items.}
+\begin{tabular}{llrr}
+\toprule
+Item & Description & Qty & Amount \\
+\midrule
+1 & {{ITEM1}} & {{QTY1}} & {{AMOUNT1}} \\
+2 & {{ITEM2}} & {{QTY2}} & {{AMOUNT2}} \\
+3 & {{ITEM3}} & {{QTY3}} & {{AMOUNT3}} \\
+\midrule
+& & \textbf{Total} & \textbf{{{TOTAL}}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{1em}
+
+\noindent Payment is due within 30 days of the invoice date. \\
+Please make payment to account ending in {{ACCOUNT_ENDING}}.
+
+\vspace{1em}
+
+\noindent Thank you for your business!
+
+\end{document}

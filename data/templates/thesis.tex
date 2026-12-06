@@ -1,0 +1,54 @@
+\documentclass[12pt]{report}
+\usepackage[margin=1.2in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{setspace}
+\usepackage{tocloft}
+
+\title{{{TITLE}}}
+\author{{{AUTHOR}}}
+\date{{{DATE}}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+{{ABSTRACT}}
+\end{abstract}
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\chapter{Introduction}
+{{SECTION1_BODY}}
+
+\chapter{Literature Review}
+{{SECTION2_BODY}}
+
+\chapter{Methodology}
+{{SECTION3_BODY}}
+
+\begin{equation}
+  \mathcal{L} = -\sum_{i} y_i \log \hat{y}_i
+\end{equation}
+
+\chapter{Results and Discussion}
+{{SECTION4_BODY}}
+
+\chapter{Conclusion}
+{{CONCLUSION}}
+
+\begin{thebibliography}{9}
+\bibitem{ref1} {{REF1}}
+\bibitem{ref2} {{REF2}}
+\bibitem{ref3} {{REF3}}
+\end{thebibliography}
+
+\appendix
+\chapter{Additional Material}
+{{APPENDIX_BODY}}
+
+\end{document}

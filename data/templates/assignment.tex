@@ -1,0 +1,42 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{{{TITLE}}}
+\author{{{NAME}}}
+\date{{{DATE}}}
+
+\begin{document}
+\maketitle
+
+\section{Problem Statement}
+{{SECTION1_BODY}}
+
+\section{Solution}
+{{SECTION2_BODY}}
+
+\begin{equation}
+  \int_{a}^{b} f(x)\,dx = F(b) - F(a)
+\end{equation}
+
+\begin{table}[h]
+\centering
+\caption{Computed values.}
+\begin{tabular}{ccc}
+\toprule
+$x$ & $f(x)$ & $g(x)$ \\
+\midrule
+1 & 2 & 3 \\
+2 & 4 & 6 \\
+3 & 6 & 9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+{{CONCLUSION}}
+
+\end{document}

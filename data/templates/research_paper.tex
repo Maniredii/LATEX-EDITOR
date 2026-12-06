@@ -1,0 +1,60 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{natbib}
+
+\title{{{TITLE}}}
+\author{{{AUTHOR}}}
+\date{{{DATE}}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+{{ABSTRACT}}
+\end{abstract}
+
+\noindent\textbf{Keywords:} {{KEYWORDS}}
+
+\section{Introduction}
+{{SECTION1_BODY}}
+
+\section{Related Work}
+{{SECTION2_BODY}}
+
+\section{Methodology}
+{{SECTION3_BODY}}
+
+The key equation of our approach is given by:
+\begin{equation}
+  \label{eq:main}
+  f(x) = \sum_{i=1}^{n} w_i \, x_i + b,
+\end{equation}
+where $w_i$ are the learned weights and $b$ is the bias term.
+
+\begin{table}[h]
+\centering
+\caption{Results on the {{DATASET}} benchmark.}
+\begin{tabular}{lcc}
+\toprule
+Method & Accuracy & F1-score \\
+\midrule
+Baseline & 0.81 & 0.79 \\
+Ours & 0.94 & 0.93 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+{{CONCLUSION}}
+
+\bibliographystyle{plainnat}
+\begin{thebibliography}{9}
+\bibitem{ref1} {{REF1}}
+\bibitem{ref2} {{REF2}}
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,46 @@
+# Training hyperparameters (SFT + LoRA/QLoRA)
+model_config: "configs/model_config.yaml"
+data_dir: "data/processed"
+output_dir: "outputs/latex-lora"
+
+# Data
+train_file: "data/processed/train.jsonl"
+val_file: "data/processed/val.jsonl"
+max_seq_length: 2048
+
+# LoRA
+use_lora: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+# Training
+num_train_epochs: 3
+per_device_train_batch_size: 4
+per_device_eval_batch_size: 4
+gradient_accumulation_steps: 4
+learning_rate: 0.0002
+lr_scheduler_type: "cosine"
+warmup_ratio: 0.03
+weight_decay: 0.01
+logging_steps: 10
+save_steps: 100
+eval_steps: 100
+bf16: true
+fp16: false
+gradient_checkpointing: true
+report_to: "none"
+seed: 42
+
+# Smoke test (CPU, tiny model, few steps) — overrides above
+smoke_test:
+  enabled: false
+  base_model: "gpt2"
+  num_train_epochs: 1
+  max_steps: 20
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 1
+  max_seq_length: 512
+  load_in_4bit: false
+  bf16: false

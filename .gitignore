@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+outputs/
+data/processed/*.jsonl
+!data/processed/.gitkeep
+*.pdf
+*.aux
+*.log
+*.out
+*.synctex.gz
+.env
+.ipynb_checkpoints/

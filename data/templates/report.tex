@@ -1,0 +1,57 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+
+\pagestyle{fancy}
+\fancyhead[L]{{{TITLE}}}
+\fancyhead[R]{\thepage}
+\fancyfoot[C]{Confidential}
+
+\title{{{TITLE}}}
+\author{{{AUTHOR}}}
+\date{{{DATE}}}
+
+\begin{document}
+\maketitle
+
+\tableofcontents
+\newpage
+
+\section{Executive Summary}
+{{ABSTRACT}}
+
+\section{Background}
+{{SECTION1_BODY}}
+
+\section{Findings}
+{{SECTION2_BODY}}
+
+\begin{table}[h]
+\centering
+\caption{Key metrics for {{PERIOD}}.}
+\begin{tabular}{lrr}
+\toprule
+Metric & Previous & Current \\
+\midrule
+Revenue & {{METRIC1_OLD}} & {{METRIC1_NEW}} \\
+Costs & {{METRIC2_OLD}} & {{METRIC2_NEW}} \\
+Margin & {{METRIC3_OLD}} & {{METRIC3_NEW}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Recommendations}
+\begin{enumerate}
+  \item {{RECOMMENDATION1}}
+  \item {{RECOMMENDATION2}}
+  \item {{RECOMMENDATION3}}
+\end{enumerate}
+
+\section{Conclusion}
+{{CONCLUSION}}
+
+\end{document}
