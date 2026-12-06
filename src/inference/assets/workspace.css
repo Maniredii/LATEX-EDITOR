@@ -103,3 +103,11 @@ body, .gradio-container { background: #f6f7f3 !important; color: #253e35 !import
 #clear-btn { flex: 0 0 auto !important; min-width: 78px !important; min-height: 30px !important; border: 0 !important; background: transparent !important; color: #6f7c63 !important; font-size: 10px !important; }
 #clear-btn:hover { background: #f2f5ed !important; }
 @media (max-width: 480px) { #clear-btn { min-height: 44px !important; } }
+
+/* Native editing stays functional even when rich-editor focus is unavailable. */
+#source-editor textarea { min-height: 340px; font: 12px/1.85 ui-monospace, Consolas, monospace !important; tab-size: 2; white-space: pre; overflow-wrap: normal; overflow: auto; resize: vertical; color: #304d3c !important; background: #fafbf7 !important; caret-color: #173e2a; }
+#source-editor textarea:focus { outline: 2px solid #8fa67f !important; outline-offset: -2px; }
+.editor-hint { font-size: 10px; color: #68765f; margin-bottom: 8px; }
+#import-source { align-self: flex-start; min-width: 110px !important; max-width: 150px; min-height: 34px !important; font-size: 11px !important; background: #fafbf7 !important; border: 1px solid #dce3d5 !important; color: #42623d !important; }
+#highlighted-source .cm-content { min-height: 340px; }
+@media (max-width: 480px) { #source-editor textarea { font-size: 16px !important; } }

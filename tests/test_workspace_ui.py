@@ -62,3 +62,35 @@ def test_pdf_failure_is_reported_without_a_stale_download(monkeypatch):
         assert pdf is None
     finally:
         Path(source).unlink()
+
+
+def test_failed_generation_signals_preserve_existing_draft():
+    from src.inference.app import generate_draft
+    def fail(_):
+        raise ValueError('model context exceeded')
+    code, status, source, pdf = generate_draft('Write something', fail)
+    assert code is None and source is None and pdf is None
+    assert 'existing draft is unchanged' in status
+    assert 'model context exceeded' in status
+
+
+def test_empty_generation_does_not_call_model_or_erase_source():
+    from src.inference.app import generate_draft
+    def must_not_run(_):
+        raise AssertionError('Empty briefs should not invoke a model')
+    code, status, source, pdf = generate_draft('   ', must_not_run)
+    assert code is None and source is None and pdf is None
+    assert 'A brief is missing' in status
+
+
+def test_import_preserves_unicode_and_checks_extension_and_size(tmp_path):
+    import pytest
+    from src.inference.app import read_source_file
+    file = tmp_path / 'source.tex'
+    file.write_text(DOC + '\n% café', encoding='utf-8')
+    assert read_source_file(file).endswith('% café')
+    file.write_text('x' * (128 * 1024 + 1))
+    with pytest.raises(ValueError, match='128 KiB'):
+        read_source_file(file)
+    with pytest.raises(ValueError, match='.tex'):
+        read_source_file(tmp_path / 'source.exe')

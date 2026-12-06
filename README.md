@@ -215,3 +215,37 @@ The demo now uses a responsive two-panel workspace with local-only styling:
 
 Run `python src/inference/app.py` and open the live preview. These are interface
 improvements only; the model's limitations and opt-in PDF policy are unchanged.
+
+### Editor reliability fixes and phase 6
+
+The main source editor now uses a native text area; **Highlighted source** is a
+read-only companion tab. Failed generation preserves existing work, editing is
+locked while generation/export runs, paste changes invalidate old file links,
+and **Import .tex** loads UTF-8 source files up to 128 KiB. Import errors do not
+erase the draft.
+
+Another 3,000 CPU steps trained on 6,912 new structured synthetic pairs, with
+25% previous-training-data replay and validation-only best-checkpoint selection.
+Full new-test exact match was **528/729 (72.4%)**; table cells remain unreliable.
+The older generalization probe still scored **0/48 exact matches**—well-formed
+output is not the same as correct content. See [phase-6 results and limitations](docs/phase6-results.md).
+
+```bash
+# Requires the saved stage-5 checkpoint; use fresh output directories
+bash scripts/run_phase6.sh
+# Prefers the stage-6 checkpoint once it exists
+python src/inference/app.py
+```
+
+Optional browser regression (requires a separately installed Playwright and its
+Chromium browser; the UI itself does not depend on Node or Playwright):
+
+```bash
+npm install --prefix /tmp/folio-browser playwright
+/tmp/folio-browser/node_modules/.bin/playwright install chromium
+NODE_PATH=/tmp/folio-browser/node_modules node scripts/check_editor.cjs
+```
+
+The browser script defaults to `http://127.0.0.1:7860/` on the same machine as
+the running app; set `FOLIO_URL` for another deployment. This is test tooling,
+not a browser-facing service URL in the app.

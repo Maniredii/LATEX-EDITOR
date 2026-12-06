@@ -27,6 +27,7 @@ def main():
     parser.add_argument('--eval-limit', type=int, default=0, help='Fixed generation sample size per split; 0 means all')
     parser.add_argument('--eval-every', type=int, default=25)
     parser.add_argument('--replay-dir', help='Replay only train.jsonl; evaluate retention on val.jsonl')
+    parser.add_argument('--save-best', action='store_true', help='Save/select lowest-loss periodic validation checkpoint')
     args = parser.parse_args()
     if args.eval_limit < 0 or args.eval_every < 1:
         parser.error('eval-limit must be nonnegative and eval-every positive')
@@ -150,7 +151,7 @@ def main():
         for record in selected:
             inputs = tok(prefix(record), return_tensors='pt', add_special_tokens=False)
             with torch.no_grad():
-                generated = model.generate(**inputs, max_new_tokens=150, do_sample=False)
+                generated = model.generate(**inputs, max_new_tokens=min(150, model.config.n_positions - inputs['input_ids'].shape[1]), do_sample=False)
             text = tok.decode(generated[0][inputs['input_ids'].shape[1]:], skip_special_tokens=True)
             fields = {}
             for field in ('title', 'author', 'section'):
@@ -179,6 +180,7 @@ def main():
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     start = time.monotonic()
     history = []
+    best_loss, best_step = float('inf'), None
     print(f'Parameters: {model.num_parameters():,}; train: {len(train)}; validation: {len(val)}', flush=True)
     print(f'Initial validation loss: {before:.4f}', flush=True)
     for step in range(1, args.steps + 1):
@@ -193,6 +195,12 @@ def main():
             point = {'step': step, 'train_loss': loss.item(), 'validation_loss': validation_loss()}
             history.append(point)
             print(json.dumps(point), flush=True)
+            if args.save_best and point['validation_loss'] < best_loss:
+                best_loss, best_step = point['validation_loss'], step
+                model.save_pretrained(out / 'best')
+                tok.save_pretrained(out / 'best')
+    if args.save_best:
+        model = GPT2LMHeadModel.from_pretrained(out / 'best', local_files_only=True)
     after = validation_loss()
     elapsed = time.monotonic() - start
     generation_after = generation_metrics(val)
@@ -207,7 +215,7 @@ def main():
     prompt = prefix(val[0])
     inputs = tok(prompt, return_tensors='pt', add_special_tokens=False)
     with torch.no_grad():
-        generated = model.generate(**inputs, max_new_tokens=150, do_sample=False)
+        generated = model.generate(**inputs, max_new_tokens=min(150, model.config.n_positions - inputs['input_ids'].shape[1]), do_sample=False)
     text = tok.decode(generated[0][inputs['input_ids'].shape[1]:], skip_special_tokens=True)
     model.save_pretrained(out)
     tok.save_pretrained(out)
@@ -224,6 +232,7 @@ def main():
         'retention_before': retention_before, 'retention_after': retention_after,
         'test_after': test_after, 'test_examples': len(test),
         'generation_before': generation_before, 'generation_after': generation_after,
+        'save_best': args.save_best, 'selected_step': best_step if args.save_best else args.steps,
         'seed': 42, 'parameters': model.num_parameters(), 'steps': args.steps,
         'train_examples': len(train), 'validation_examples': len(val),
         'initial_validation_loss': before, 'final_validation_loss': after,

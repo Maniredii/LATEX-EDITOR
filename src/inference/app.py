@@ -3,7 +3,7 @@
     python src/inference/app.py
     python src/inference/app.py --model outputs/small-training-stage5
 
-Defaults to the stage-5 checkpoint if present. PDF compilation is opt-in:
+Defaults to the latest available stage-6/stage-5 checkpoint. PDF compilation is opt-in:
 --enable-compilation. TeX is NOT a sandbox; compile only trusted input.
 """
 from __future__ import annotations
@@ -42,8 +42,11 @@ PRESETS = {
 
 
 def default_model():
-    checkpoint = ROOT / 'outputs' / 'small-training-stage5'
-    return str(checkpoint) if (checkpoint / 'config.json').exists() else 'Qwen/Qwen2.5-Coder-1.5B-Instruct'
+    for stage in (6, 5):
+        checkpoint = ROOT / 'outputs' / f'small-training-stage{stage}'
+        if (checkpoint / 'config.json').exists():
+            return str(checkpoint)
+    return 'Qwen/Qwen2.5-Coder-1.5B-Instruct'
 
 
 def is_compact_model(model_name):
@@ -124,6 +127,29 @@ def review_document(code, enable_compilation=False, elapsed=None):
     return status_card(title, detail, not ok), source_path, pdf_path
 
 
+def generate_draft(prompt, generator, enable_compilation=False):
+    """None source signals a non-destructive failure to the UI adapter."""
+    if not prompt.strip():
+        return None, status_card('A brief is missing', 'Describe your document or choose a starter. Your existing draft is unchanged.', True), None, None
+    start = time.monotonic()
+    try:
+        code = generator(prompt)
+        status, source, pdf = review_document(code, enable_compilation, time.monotonic() - start)
+        return code, status, source, pdf
+    except Exception as exc:
+        return None, status_card('We couldn’t create this draft', str(exc) + ' Your existing draft is unchanged.', True), None, None
+
+
+def read_source_file(file_path):
+    """Import UTF-8 .tex only, without silently accepting oversized/binary files."""
+    path = Path(file_path)
+    if path.suffix.lower() != '.tex':
+        raise ValueError('Choose a .tex source file.')
+    if path.stat().st_size > 128 * 1024:
+        raise ValueError('Source files must be smaller than 128 KiB.')
+    return path.read_text(encoding='utf-8')
+
+
 def workspace_appearance():
     import gradio as gr
     theme = gr.themes.Base(primary_hue='emerald', neutral_hue='stone',
@@ -149,17 +175,15 @@ def build_app(model_name: str, adapter: str | None, enable_compilation=False):
     compact = is_compact_model(model_name)
 
     def run(prompt, progress=gr.Progress()):
-        if not prompt.strip():
-            return '', status_card('A brief is missing', 'Describe your document or choose a starter below.', True), None, None
-        start = time.monotonic()
         progress(0.1, desc='Writing your draft…')
-        try:
-            code = generate_latex(prompt, model_name, adapter)
+        def generate(text):
+            code = generate_latex(text, model_name, adapter)
             progress(0.85, desc='Checking the source…')
-            status, source, pdf = review_document(code, enable_compilation, time.monotonic() - start)
-            return code, status, source, pdf
-        except Exception as exc:
-            return '', status_card('We couldn’t create this draft', str(exc), True), None, None
+            return code
+        code, status, source, pdf = generate_draft(prompt, generate, enable_compilation)
+        if code is None:
+            return gr.skip(), status, gr.skip(), gr.skip(), gr.skip()
+        return code, status, source, pdf, code
 
     # Gradio 6 moved appearance arguments from Blocks to launch.
     appearance = workspace_appearance()
@@ -167,6 +191,7 @@ def build_app(model_name: str, adapter: str | None, enable_compilation=False):
     defaults = PRESETS['Project report']
     initial_prompt = make_prompt(*defaults)
     with gr.Blocks(title='Folio · LaTeX workspace', delete_cache=(3600, 3600), **block_options) as demo:
+        exported_source = gr.State(INITIAL_SOURCE)
         gr.HTML('<header id="masthead"><div class="brand"><span class="brand-mark" aria-hidden="true">f</span>'
                 '<div><div class="brand-name">folio<span style="color:#8b9a7b">.</span></div>'
                 '<div class="brand-caption">THE LATEX WORKSPACE</div></div></div>'
@@ -199,7 +224,8 @@ def build_app(model_name: str, adapter: str | None, enable_compilation=False):
                         preset_buttons.append((gr.Button(name, size='sm', min_width=70), name))
                 if compact:
                     with gr.Accordion('A note on this model', open=False, elem_id='technical-details'):
-                        gr.Markdown('This **290k-parameter experiment** learned compact article, report and book templates. '
+                        gr.Markdown(f'**Checkpoint:** `{html.escape(Path(model_name).name)}`. '
+                                    'This **290k-parameter experiment** learned compact article, report and book templates. '
                                     'Try known topics such as Ecology, Physics or Algebra and names such as Priya, Emma or Bob. '
                                     '**New vocabulary, math, tables and longer documents are unreliable**: '
                                     'the fresh benchmark scored 0/48 exact matches. Structure checks do not establish correctness.')
@@ -211,15 +237,22 @@ def build_app(model_name: str, adapter: str | None, enable_compilation=False):
                         '<h2>Your document, taking shape</h2><p>Editable source. Nothing hidden behind the page.</p></div></div>')
                 with gr.Tabs(elem_id='output-tabs'):
                     with gr.Tab('LaTeX source'):
-                        code_box = gr.Code(value=INITIAL_SOURCE, language='latex', lines=16, max_lines=25,
-                                           label='Editable LaTeX source', show_label=False, interactive=True,
-                                           elem_id='source-editor')
+                        gr.HTML('<div class="editor-hint">Plain-text editor · paste, type or import your source below</div>')
+                        code_box = gr.Textbox(value=INITIAL_SOURCE, lines=17, max_lines=25,
+                                              label='Editable LaTeX source', show_label=False, interactive=True,
+                                              elem_id='source-editor', autoscroll=False)
+                    with gr.Tab('Highlighted source'):
+                        highlighted = gr.Code(value=INITIAL_SOURCE, language='latex', lines=17,
+                                              label='Read-only highlighted source', interactive=False,
+                                              elem_id='highlighted-source')
                     with gr.Tab('Document outline'):
                         outline = gr.HTML(document_details('')[1])
                 with gr.Row(elem_classes='editor-bottom'):
                     stats = gr.HTML(document_details('')[0], elem_id='document-stats')
                     clear_btn = gr.Button('Clear draft', size='sm', elem_id='clear-btn')
                     review_btn = gr.Button('Re-check & export', size='sm', elem_id='review-btn')
+                source_upload = gr.UploadButton('Import .tex', file_types=['.tex'], file_count='single',
+                                                type='filepath', elem_id='import-source')
                 status_box = gr.HTML(INITIAL_STATUS, elem_id='validation-status')
                 with gr.Row(elem_id='downloads'):
                     source_box = gr.File(label='LaTeX source · .tex', interactive=False, height=76)
@@ -239,14 +272,46 @@ def build_app(model_name: str, adapter: str | None, enable_compilation=False):
                 values = PRESETS[selected]
                 return (*values, make_prompt(*values))
             button.click(choose_preset, outputs=guided + [prompt_box], queue=False)
-        generate_btn.click(run, inputs=prompt_box, outputs=[code_box, status_box, source_box, pdf_box],
-                           api_name='generate', concurrency_limit=1, show_progress='minimal')
-        clear_btn.click(lambda: (INITIAL_SOURCE, INITIAL_STATUS, None, None),
-                        outputs=[code_box, status_box, source_box, pdf_box], queue=False, api_name='clear_draft')
-        code_box.change(document_details, inputs=code_box, outputs=[stats, outline], queue=False)
-        code_box.input(lambda: (EDITED_STATUS, None, None), outputs=[status_box, source_box, pdf_box], queue=False)
-        review_btn.click(lambda code: review_document(code, enable_compilation), inputs=code_box,
-                         outputs=[status_box, source_box, pdf_box], api_name='review', show_progress='minimal')
+        # A native textarea is the source of truth. CodeMirror is read-only,
+        # so its focus/selection behavior cannot block editing on mobile/iframes.
+        locked = [code_box, prompt_box, generate_btn, clear_btn, review_btn, source_upload] + guided + [b for b, _ in preset_buttons]
+        def lock():
+            return [gr.update(interactive=False) for _ in locked]
+        def unlock():
+            return [gr.update(interactive=True) for _ in locked]
+        outputs = [code_box, status_box, source_box, pdf_box, exported_source]
+        generation = generate_btn.click(lock, outputs=locked, queue=False, show_progress='hidden')
+        generation.then(run, inputs=prompt_box, outputs=outputs, api_name='generate',
+                        concurrency_limit=1, show_progress='minimal').then(unlock, outputs=locked, queue=False)
+        clear_btn.click(lambda: (INITIAL_SOURCE, INITIAL_STATUS, None, None, INITIAL_SOURCE),
+                        outputs=outputs, queue=False, api_name='clear_draft')
+        def update_details(code, exported):
+            stats_html, outline_html = document_details(code)
+            # Textbox.input only fires for keypresses in some Gradio versions:
+            # use change so paste, cut, browser undo and imports are covered.
+            # Model/clear updates carry their matching exported-source state,
+            # so they do not immediately invalidate their own fresh download.
+            validation = (gr.skip(), gr.skip(), gr.skip()) if code == exported else (EDITED_STATUS, None, None)
+            return stats_html, outline_html, code, *validation
+        code_box.change(update_details, inputs=[code_box, exported_source],
+                        outputs=[stats, outline, highlighted, status_box, source_box, pdf_box],
+                        queue=False, trigger_mode='always_last')
+        review = review_btn.click(lock, outputs=locked, queue=False, show_progress='hidden')
+        def review_current(code):
+            try:
+                return (*review_document(code, enable_compilation), code)
+            except Exception as exc:
+                return status_card('Export failed', str(exc), True), None, None, None
+        review.then(review_current, inputs=code_box, outputs=[status_box, source_box, pdf_box, exported_source],
+                    api_name='review', show_progress='minimal').then(unlock, outputs=locked, queue=False)
+        def import_source(file_path):
+            try:
+                code = read_source_file(file_path)
+                return code, EDITED_STATUS, None, None, None
+            except (OSError, UnicodeError, ValueError) as exc:
+                return gr.skip(), status_card('Import failed', str(exc) + ' Your existing draft is unchanged.', True), gr.skip(), gr.skip(), gr.skip()
+        source_upload.upload(import_source, inputs=source_upload, outputs=outputs,
+                             api_name='import_source', concurrency_limit=1)
     return demo
 
 
