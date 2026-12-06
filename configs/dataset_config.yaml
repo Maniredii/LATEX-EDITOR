@@ -1,0 +1,22 @@
+# Dataset generation config
+num_examples: 600
+seed: 42
+output_dir: "data/processed"
+train_ratio: 0.8
+val_ratio: 0.1
+test_ratio: 0.1
+min_chars: 200
+max_chars: 8000
+categories:
+  - resume
+  - research_paper
+  - thesis
+  - report
+  - presentation
+  - cover_letter
+  - formal_letter
+  - assignment
+  - article
+  - book
+  - poster
+  - invoice

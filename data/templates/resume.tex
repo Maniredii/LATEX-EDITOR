@@ -1,0 +1,36 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{titlesec}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{1em}{}[\titlerule]
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\begin{document}
+
+\begin{center}
+{\LARGE \textbf{{{NAME}}}} \\
+{{EMAIL}} \quad | \quad {{PHONE}} \quad | \quad {{ADDRESS}}
+\end{center}
+
+\section*{Summary}
+{{SUMMARY}}
+
+\section*{Experience}
+\textbf{{{POSITION}}} at {{COMPANY}} \hfill {{DATE}} \\
+\begin{itemize}[leftmargin=*]
+  \item {{ACHIEVEMENT1}}
+  \item {{ACHIEVEMENT2}}
+  \item {{ACHIEVEMENT3}}
+\end{itemize}
+
+\section*{Education}
+\textbf{{{DEGREE}}}, {{INSTITUTION}} \hfill {{EDU_DATE}} \\
+GPA: {{GPA}}
+
+\section*{Skills}
+{{SKILL1}}, {{SKILL2}}, {{SKILL3}}, {{SKILL4}}, {{SKILL5}}
+
+\end{document}

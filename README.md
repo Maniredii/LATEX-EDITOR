@@ -1,1 +1,134 @@
 # LATEX-EDITOR
+
+An AI model that generates **compilable LaTeX documents** (Overleaf-style) from
+natural-language prompts — resumes, research papers, theses, reports,
+presentations, letters, invoices, and more.
+
+The project fine-tunes an open code LLM (default: `Qwen/Qwen2.5-Coder-1.5B-Instruct`)
+with **supervised fine-tuning + LoRA/QLoRA** on a synthetic dataset built from
+seed LaTeX templates. See [PLAN.md](PLAN.md) for the full training plan.
+
+## Quick start
+
+```bash
+# 1. Install dependencies
+pip install -r requirements.txt
+
+# 2. Build the dataset (600 examples across 12 categories)
+python src/dataset/build_dataset.py --num-examples 600 --output-dir data/processed
+
+# 3. Validate the dataset
+python src/dataset/validate.py data/processed/train.jsonl data/processed/val.jsonl data/processed/test.jsonl
+
+# 4. Train (GPU recommended; --smoke-test runs a tiny CPU job with gpt2)
+python src/training/train.py --config configs/training_config.yaml
+python src/training/train.py --smoke-test
+
+# 5. Evaluate (compile success rate + BLEU/ROUGE)
+python src/training/evaluate.py --data data/processed/test.jsonl --adapter outputs/latex-lora
+
+# 6. Generate a document from a prompt
+python src/inference/generate.py --prompt "Create a resume for Alice Johnson" --adapter outputs/latex-lora --output output.tex
+
+# 7. Or launch the Gradio demo
+python src/inference/app.py --adapter outputs/latex-lora
+```
+
+After installing dependencies, run dataset building, validation and training together:
+
+```bash
+bash scripts/run_pipeline.sh            # full training (GPU)
+bash scripts/run_pipeline.sh --smoke-test   # CPU smoke test
+```
+
+## Project layout
+
+```
+configs/            Model, training and dataset configs (YAML)
+data/
+  templates/        Seed LaTeX templates, one per category (12 total)
+  processed/        Generated JSONL dataset (train/val/test)
+src/
+  dataset/          build_dataset.py (template -> prompt/LaTeX pairs),
+                    validate.py (structural LaTeX validation)
+  training/         train.py (SFT + LoRA), evaluate.py (compile rate, BLEU)
+  inference/        generate.py (CLI), app.py (Gradio demo)
+  utils/            latex_utils.py (validation, sanitization, compilation)
+scripts/            run_pipeline.sh
+tests/              pytest unit tests
+outputs/            Trained adapters (git-ignored)
+```
+
+## Dataset format
+
+Each line of `data/processed/*.jsonl`:
+
+```json
+{"prompt": "Create a resume for ...", "latex_code": "\\documentclass{...}...",
+ "category": "resume", "complexity": "medium", "packages": ["geometry"],
+ "compiles": true}
+```
+
+Categories: `resume`, `research_paper`, `thesis`, `report`, `presentation`,
+`cover_letter`, `formal_letter`, `assignment`, `article`, `book`, `poster`,
+`invoice`.
+
+## Configuration
+
+- `configs/model_config.yaml` — base model (default Qwen2.5-Coder-1.5B), 4-bit QLoRA
+- `configs/training_config.yaml` — LoRA rank, learning rate, epochs, batch size, smoke-test overrides
+- `configs/dataset_config.yaml` — number of examples, categories, split ratios
+
+## Notes
+
+- Real compilation checks (`--compile` / compile success rate) require a TeX
+  installation (`pdflatex`, `xelatex`, or `lualatex`). Without one, the pipeline
+  falls back to structural validation (balanced braces/environments/math,
+  required document commands).
+- Training on a GPU (e.g. Colab T4) is recommended; the `--smoke-test` mode
+  verifies the full pipeline on CPU with `gpt2`.
+
+## Tests
+
+```bash
+pip install pytest pyyaml
+pytest tests/ -v
+```
+
+## GPU training notebook
+
+Open [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) in Google
+Colab and select a GPU runtime. The notebook checks out the implementation
+branch, builds approximately 5,000 template-based examples, trains a QLoRA
+adapter, evaluates it, and lets you download it. Training automatically falls
+back from BF16 to FP16 on GPUs such as the T4.
+
+## Verification status and limitations
+
+- 15 unit tests pass. The larger generated dataset contains 4,992 structurally
+  valid examples (the builder allocates equal counts across 12 categories).
+- CPU smoke training completed with a tiny randomly initialized local model.
+  This checks plumbing, not document-generation quality.
+- Reference-only evaluation scores are sanity checks, **not trained-model
+  accuracy**. Template variants are not a diverse, independently held-out
+  benchmark; review and diversify the data before production training.
+- The Gradio interface serves successfully, but generating documents requires
+  model weights. No production adapter is included.
+- Full Qwen GPU training and PDF compilation have not been verified here:
+  this sandbox has no GPU or TeX engine and cannot access HuggingFace.
+
+## Small offline CPU training
+
+```bash
+python scripts/train_small.py --steps 200
+```
+
+No model download is required. This trains a 290,112-parameter GPT-2 from
+scratch on 112 short synthetic articles, with 16 held-out template combinations.
+Weights, tokenizer, data, a generated sample and `results.json` are saved to
+`outputs/small-training/` (ignored by Git).
+
+A local 200-step run reduced held-out response loss from 6.0729 to 0.1648.
+The sample had valid LaTeX structure but did **not** follow the requested topic,
+author or section. This demonstrates format learning, not reliable instruction
+following. These template-only validation results are not a production benchmark.
