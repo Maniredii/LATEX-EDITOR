@@ -82,3 +82,47 @@ details p { overflow-wrap: anywhere; }
 footer { display: flex; justify-content: space-between; gap: 12px; font-size: 10px; color: #6e7d63; padding: 25px 2px 0; line-height: 1.8; }
 @media(max-width:850px) { main { padding: 20px; } #workspace { grid-template-columns: 1fr; } .intro-note, .header-right > span:first-child { display: none; } h1 { font-size: 35px; } }
 @media(max-width:480px) { main { padding: 15px; } #masthead { gap: 10px; } .brand-caption { font-size: 8px; } .engine-pill { max-width: 160px; line-height: 1.5; } h1 { font-size: 32px; } .panel { padding: 19px; } input:not([type]), select, #prompt-input, #source-editor { font-size: 16px; } .field-pair { gap: 10px; } #document-type label, button, .button { min-height: 42px; } #capabilities, footer { flex-direction: column; gap: 5px; } #save-status { width: 100%; margin: 4px 0; } .tabs button { font-size: 10px; padding: 10px 7px; } }
+
+/* Approximate page preview is fully local and remains separate from compiled PDF. */
+.preview-toolbar { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.preview-modes { display: flex; gap: 5px; }
+.preview-modes button { padding: 8px 10px; font-size: 10px; }
+.preview-modes button[aria-pressed=true] { background: #e7efdf; border-color: #a8bb99; }
+#preview-disclaimer { margin: 12px 0; font-size: 11px; color: #5d7153; line-height: 1.7; }
+.preview-warnings { padding: 10px 12px; border: 1px solid #eadcc3; border-radius: 6px; background: #fff8ed; color: #775b32; font-size: 11px; line-height: 1.8; margin-bottom: 12px; }
+.preview-warnings ul { margin: 0; padding-left: 17px; }
+.preview-desk { padding: 20px; background: #e9ede5; border: 1px solid #dce3d5; border-radius: 8px; max-height: 700px; overflow: auto; }
+.preview-paper { box-sizing: border-box; margin: 0 auto; padding: 38px 34px; background: #fff; color: #222; box-shadow: 0 3px 14px #14271512; min-height: 490px; max-width: 750px; font: 14px/1.8 Georgia, 'Times New Roman', serif; overflow-wrap: anywhere; }
+.preview-paper .preview-title { text-align: center; margin: 8px 0 30px; }
+.preview-paper .preview-title h1 { font: 27px/1.3 Georgia, serif; letter-spacing: normal; color: #222; margin: 0 0 13px; }
+.preview-paper .preview-title > div { margin: 5px 0; }
+.preview-paper h2 { font: bold 19px/1.5 Georgia, serif; margin: 24px 0 11px; }
+.preview-paper h3 { font: bold 17px/1.5 Georgia, serif; margin: 20px 0 9px; }
+.preview-paper h4 { font: bold 15px/1.5 Georgia, serif; margin: 18px 0 9px; }
+.preview-paper p { margin: 0 0 13px; }
+.preview-paper li > p { margin-bottom: 4px; }
+.preview-paper li { margin: 4px 0; }
+.preview-paper ul, .preview-paper ol { padding-left: 25px; }
+.preview-paper code { font: 12px/1.8 ui-monospace, Consolas, monospace; }
+.preview-paper pre { white-space: pre-wrap; font: 11px/1.7 ui-monospace, Consolas, monospace; }
+.preview-paper .preview-unsupported { color: #8c6130; }
+.preview-table-wrap { overflow-x: auto; margin: 18px 0; }
+.preview-paper table { border-collapse: collapse; margin: 0 auto; font: inherit; }
+.preview-paper td { border-bottom: 1px solid #d9d9d9; padding: 6px 15px; min-width: 45px; }
+.preview-paper .align-l { text-align: left; }
+.preview-paper .align-c { text-align: center; }
+.preview-paper .align-r { text-align: right; }
+.preview-paper .preview-center { text-align: center; }
+.preview-paper .preview-quote { margin: 18px 20px; font-style: italic; }
+.preview-paper .preview-abstract { font-size: 13px; margin: 15px; }
+.preview-paper .preview-abstract h2 { font-size: 15px; text-align: center; }
+.preview-page-break { border: 0; border-top: 1px dashed #aaa; margin: 30px 0; }
+.preview-paper .preview-empty { padding-top: 90px; text-align: center; color: #687b5a; }
+.preview-paper .preview-empty h2 { font-weight: normal; }
+.preview-paper .katex-display { overflow-x: auto; overflow-y: hidden; padding: 5px 0; }
+#pdf-preview-object { width: 100%; height: 600px; border: 1px solid #dce3d5; border-radius: 6px; }
+#pdf-preview-label { font-size: 11px; color: #5d7153; }
+@media (max-width:480px) { .preview-desk { padding: 9px; } .preview-paper { padding: 25px 17px; min-height: 430px; font-size: 13px; } .preview-paper .preview-title h1 { font-size: 23px; } }
+
+.preview-paper { overflow-x: auto; }
+.preview-warnings { overflow-wrap: anywhere; }

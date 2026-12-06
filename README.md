@@ -277,5 +277,35 @@ and suitable hardware. The old research UI is opt-in via `--legacy-gradio`.
 See [connectivity diagnosis and verification](docs/editor-connectivity.md).
 
 Tests now include `python -m pytest tests/ -q`, browser-local helper tests with
-`node --test tests/editor-client.test.cjs`, and the optional browser regression
+`node --test tests/*.test.cjs`, and the optional browser regression
 above, including API-blocked and fully offline editing.
+
+### Live document preview
+
+Open **Preview** beside **LaTeX source**. The browser view updates from the current
+source (including imports and generated drafts) without API calls. It supports
+titles/authors, headings, paragraphs, basic formatting, lists, simple `tabular`
+tables and KaTeX math. KaTeX and its fonts are bundled locally—no CDN is used.
+Unsupported/incomplete constructs show warnings or escaped source instead of
+executing commands or loading external files. Input size, nesting, and math
+expansion are bounded to keep editing responsive.
+
+**Browser view is an approximation, not a compiled PDF.** It does not implement
+arbitrary packages/macros, exact fonts, references or page layout. Math/font
+assets must have loaded before relying on them offline.
+
+For an actual PDF snapshot on a trusted-input, isolated TeX-equipped machine:
+
+```bash
+python src/inference/app.py --enable-compilation
+```
+
+Choose **Preview → Compile PDF**. The UI can display and download the returned
+PDF; editing invalidates it and returns to browser view. Late compilation
+responses are discarded if the source changed. This environment has no TeX
+engine: browser rendering was verified, while the PDF UI/transport lifecycle
+was tested with a mocked PDF response, not a real compile.
+
+Tests: `node --test tests/*.test.cjs`. With the optional Playwright setup above,
+run `node scripts/check_preview.cjs` for offline preview, math, resource-safety,
+mobile sizing and mocked PDF lifecycle checks.

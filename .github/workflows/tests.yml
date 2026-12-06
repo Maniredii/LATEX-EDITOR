@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pytest tests/ -q
-      - run: node --test tests/editor-client.test.cjs
+      - run: node --test tests/*.test.cjs
       - run: python -m compileall -q src scripts
       - run: bash -n scripts/run*.sh
       - name: Verify frozen benchmark reproducibility

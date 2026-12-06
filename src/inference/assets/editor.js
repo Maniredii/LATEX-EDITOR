@@ -54,6 +54,58 @@
   let clearBackup = null;
   let saveTimer;
   let compilationEnabled = false;
+  let previewTimer;
+  let previewWarnings = [];
+  let compiledPDF = null;
+  let compiledSource = null;
+  let pdfBusy = false;
+
+  function previewMode(pdf) {
+    const usePDF = Boolean(pdf && compiledPDF);
+    byId('browser-preview').hidden = usePDF;
+    byId('pdf-preview').hidden = !usePDF;
+    byId('browser-preview-mode').setAttribute('aria-pressed', String(!usePDF));
+    byId('pdf-preview-mode').setAttribute('aria-pressed', String(usePDF));
+    byId('preview-warnings').hidden = usePDF || previewWarnings.length === 0;
+    byId('preview-disclaimer').textContent = usePDF ?
+      'Actual compiled PDF · a snapshot of the current source, not an automatic correctness check.' :
+      'Live browser approximation · not a compiled PDF. Fonts, layout and pagination may differ.';
+  }
+  function invalidatePDF() {
+    if (!compiledPDF) return;
+    byId('pdf-preview-object').removeAttribute('data');
+    URL.revokeObjectURL(compiledPDF.url);
+    compiledPDF = null; compiledSource = null;
+    byId('pdf-preview-mode').disabled = true;
+    byId('download-pdf').textContent = 'Compile PDF ↓';
+    byId('preview-compile-hint').textContent = 'Source changed. Compile again for an up-to-date PDF.';
+    previewMode(false);
+  }
+  function renderPreview() {
+    clearTimeout(previewTimer);
+    const paper = byId('preview-paper');
+    if (!window.FolioPreview) {
+      paper.textContent = editor.value;
+      previewWarnings = ['Browser preview renderer is unavailable; showing escaped source.'];
+    } else {
+      try {
+        const rendered = window.FolioPreview.renderLatex(editor.value, window.katex);
+        paper.innerHTML = rendered.html;
+        previewWarnings = rendered.warnings;
+      } catch (_) {
+        paper.textContent = editor.value;
+        previewWarnings = ['This source could not be previewed. Editing and downloads still work.'];
+      }
+    }
+    const warnings = byId('preview-warnings');
+    warnings.replaceChildren();
+    if (previewWarnings.length) {
+      const list = document.createElement('ul');
+      previewWarnings.forEach(message => { const item = document.createElement('li'); item.textContent = message; list.appendChild(item); });
+      warnings.appendChild(list);
+    }
+    warnings.hidden = !byId('pdf-preview').hidden || previewWarnings.length === 0;
+  }
 
   function formValues() {
     return [document.querySelector('input[name=kind]:checked').value, byId('document-title').value,
@@ -92,6 +144,9 @@
   function updateViews() {
     const code = editor.value;
     const info = documentInfo(code);
+    if (compiledSource !== null && compiledSource !== code) invalidatePDF();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, 150);
     byId('download-source').disabled = !code.trim();
     byId('document-stats').textContent = `${info.lines} lines · ${info.characters.toLocaleString()} characters · ${info.kind || 'source'} · UTF-8`;
     byId('highlighted-source').innerHTML = escapeHTML(code).replace(/\\[A-Za-z@]+\*?/g, command => `<span class="command">${command}</span>`);
@@ -262,18 +317,50 @@
         result.valid ? 'Balanced document structure only. Check all content and compile separately.' : result.errors.join('; '), !result.valid);
     } catch (error) { if (captured === revision) status('Structure check unavailable', error.message, true); }
   });
-  byId('download-pdf').addEventListener('click', async () => {
-    if (!compilationEnabled) return;
-    const captured = revision;
+  async function compilePreview(downloadAfter) {
+    if (!compilationEnabled || pdfBusy) return;
+    if (downloadAfter && compiledPDF && compiledSource === editor.value) {
+      download(compiledPDF.blob, 'document.pdf'); return;
+    }
+    const capturedSource = editor.value;
+    pdfBusy = true;
+    byId('compile-preview').disabled = true;
+    byId('compile-preview').textContent = 'Compiling…';
+    byId('download-pdf').disabled = true;
     try {
-      const response = await request('api/compile', {code: editor.value});
+      const response = await request('api/compile', {code: capturedSource});
+      if (!(response.headers.get('Content-Type') || '').includes('application/pdf')) throw new Error('The compiler did not return a PDF.');
       const blob = await response.blob();
-      if (captured === revision) download(blob, 'document.pdf');
-      else status('Source changed during compilation', 'The old PDF was not downloaded. Compile the current source again.', true);
+      if (capturedSource !== editor.value) {
+        status('Source changed during compilation', 'The old PDF was not displayed or downloaded. Compile the current source again.', true);
+        return;
+      }
+      invalidatePDF();
+      compiledPDF = {blob, url: URL.createObjectURL(blob)};
+      compiledSource = capturedSource;
+      byId('pdf-preview-object').data = compiledPDF.url;
+      byId('pdf-preview-mode').disabled = false;
+      byId('download-pdf').textContent = 'Download PDF ↓';
+      byId('preview-compile-hint').textContent = 'PDF compiled from the current source. Editing invalidates this snapshot.';
+      previewMode(true);
+      selectTab(byId('preview-tab'));
+      if (downloadAfter) download(blob, 'document.pdf');
+      status('PDF compiled', 'Showing the actual compiler output. Check the resulting document before using it.');
     } catch (error) { status('PDF compilation failed', error.message, true); }
-  });
+    finally {
+      pdfBusy = false;
+      byId('compile-preview').disabled = false;
+      byId('compile-preview').textContent = 'Compile PDF';
+      byId('download-pdf').disabled = false;
+    }
+  }
+  byId('download-pdf').addEventListener('click', () => compilePreview(true));
+  byId('compile-preview').addEventListener('click', () => compilePreview(false));
+  byId('browser-preview-mode').addEventListener('click', () => previewMode(false));
+  byId('pdf-preview-mode').addEventListener('click', () => previewMode(true));
   const tabs = Array.from(document.querySelectorAll('[role=tab]'));
   function selectTab(tab) {
+    if (tab.id === 'preview-tab') renderPreview();
     tabs.forEach(button => {
       const selected = button === tab;
       button.setAttribute('aria-selected', String(selected)); button.tabIndex = selected ? 0 : -1;
@@ -295,6 +382,7 @@
   request('api/info', undefined, 5000).then(response => response.json()).then(info => {
     compilationEnabled = info.compilation_enabled;
     byId('download-pdf').hidden = !compilationEnabled;
+    byId('compile-preview').hidden = !compilationEnabled;
     if (compilationEnabled) byId('pdf-note').textContent = 'Trusted-input PDF compilation enabled. TeX is not a security sandbox.';
     byId('model-note').textContent = `Checkpoint: ${info.model}. ` + (info.compact ?
       'Experimental tiny CPU model. Familiar templates may work; new vocabulary, table values and arbitrary math remain unreliable. The existing generalization probe scored 0/48 exact matches.' :

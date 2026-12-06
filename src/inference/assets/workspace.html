@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Folio · LaTeX workspace</title>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
   <link rel="stylesheet" href="assets/editor.css">
+  <script src="assets/vendor/katex/katex.min.js" defer></script>
+  <script src="assets/preview.js" defer></script>
   <script src="assets/editor.js" defer></script>
 </head>
 <body>
@@ -30,8 +33,16 @@
     </aside>
     <section id="editor-panel" class="panel" aria-labelledby="editor-heading">
       <div class="panel-heading"><span class="step-number">02</span><div><h2 id="editor-heading">Your document, taking shape</h2><p>Editable source. Nothing hidden behind the page.</p></div></div>
-      <div class="tabs" role="tablist" aria-label="Document view"><button id="source-tab" role="tab" aria-selected="true" aria-controls="source-view" tabindex="0">LaTeX source</button><button id="highlight-tab" role="tab" aria-selected="false" aria-controls="highlight-view" tabindex="-1">Highlighted source</button><button id="outline-tab" role="tab" aria-selected="false" aria-controls="outline-view" tabindex="-1">Document outline</button></div>
+      <div class="tabs" role="tablist" aria-label="Document view"><button id="source-tab" role="tab" aria-selected="true" aria-controls="source-view" tabindex="0">LaTeX source</button><button id="preview-tab" role="tab" aria-selected="false" aria-controls="preview-view" tabindex="-1">Preview</button><button id="highlight-tab" role="tab" aria-selected="false" aria-controls="highlight-view" tabindex="-1">Highlighted source</button><button id="outline-tab" role="tab" aria-selected="false" aria-controls="outline-view" tabindex="-1">Document outline</button></div>
       <section id="source-view" role="tabpanel" aria-labelledby="source-tab"><label class="editor-hint" for="source-editor">Plain-text editor · paste, type or import your source</label><textarea id="source-editor" maxlength="131072" rows="17" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editable LaTeX source"></textarea></section>
+      <section id="preview-view" role="tabpanel" aria-labelledby="preview-tab" hidden>
+        <div class="preview-toolbar"><div class="preview-modes" role="group" aria-label="Preview mode"><button id="browser-preview-mode" aria-pressed="true">Browser view</button><button id="pdf-preview-mode" aria-pressed="false" disabled>Compiled PDF</button></div><button id="compile-preview" hidden>Compile PDF</button></div>
+        <p id="preview-disclaimer">Live browser approximation · not a compiled PDF. Fonts, layout and pagination may differ.</p>
+        <div id="preview-warnings" class="preview-warnings" hidden></div>
+        <div id="browser-preview" class="preview-desk"><article id="preview-paper" class="preview-paper" aria-label="Browser document preview"></article></div>
+        <div id="pdf-preview" hidden><p id="pdf-preview-label">Compiled PDF · snapshot of the source at compilation time.</p><object id="pdf-preview-object" type="application/pdf" aria-label="Compiled PDF preview"><p>Your browser cannot embed this PDF. Use Download PDF below.</p></object></div>
+        <p id="preview-compile-hint" class="microcopy">Exact PDF preview requires a trusted-input TeX compiler. Browser preview works offline.</p>
+      </section>
       <section id="highlight-view" role="tabpanel" aria-labelledby="highlight-tab" hidden><pre id="highlighted-source" aria-label="Read-only highlighted source"></pre></section>
       <section id="outline-view" role="tabpanel" aria-labelledby="outline-tab" hidden><div id="document-outline"></div></section>
       <div class="editor-bottom"><span id="document-stats">No document yet · UTF-8 · .tex</span><div><button id="clear-btn" class="text-button">Clear draft</button><button id="review-btn">Check structure</button></div></div>
