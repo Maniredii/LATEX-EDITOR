@@ -132,3 +132,16 @@ A local 200-step run reduced held-out response loss from 6.0729 to 0.1648.
 The sample had valid LaTeX structure but did **not** follow the requested topic,
 author or section. This demonstrates format learning, not reliable instruction
 following. These template-only validation results are not a production benchmark.
+
+### Continue training a saved tiny model
+
+```bash
+python scripts/train_small.py --resume-from outputs/small-training \
+  --output-dir outputs/small-training-stage2 --steps 1000 --learning-rate 0.0005
+```
+
+Continuation reuses saved weights, tokenizer and data, with a fresh optimizer.
+The script evaluates all 16 held-out prompts before and after training and
+records exact-match, per-field accuracy and structural validity. The measured
+second-stage run improved exact match from 0/16 to 16/16 on this narrow task;
+see [the results and limitations](docs/small-training-results.md).

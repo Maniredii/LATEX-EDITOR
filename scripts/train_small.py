@@ -7,6 +7,8 @@ All weights, tokenizer, examples and measured results stay under outputs/.
 import argparse
 import json
 import random
+import re
+import sys
 import time
 from pathlib import Path
 
@@ -19,6 +21,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--steps', type=int, default=200)
     parser.add_argument('--output-dir', default='outputs/small-training')
+    parser.add_argument('--resume-from', help='Continue saved weights/tokenizer/data with a fresh optimizer')
+    parser.add_argument('--learning-rate', type=float, default=0.001)
     args = parser.parse_args()
     if args.steps < 1:
         parser.error('--steps must be positive')
@@ -26,6 +30,12 @@ def main():
     torch.manual_seed(42)
     rng = random.Random(42)
     out = Path(args.output_dir)
+    if args.learning_rate <= 0:
+        parser.error('--learning-rate must be positive')
+    if args.resume_from and Path(args.resume_from).resolve() == out.resolve():
+        parser.error('Use a different output directory to preserve the previous checkpoint')
+    if (out / 'config.json').exists():
+        parser.error('Output already contains a model; choose a new --output-dir')
     out.mkdir(parents=True, exist_ok=True)
 
     topics = ['Algebra', 'Geometry', 'Robotics', 'Physics', 'Biology', 'Computing', 'Astronomy', 'Statistics']
@@ -46,16 +56,22 @@ def main():
     def prefix(record):
         return f"Prompt: {record['prompt']}\nLaTeX:\n"
 
-    raw = Tokenizer(models.BPE(unk_token='[UNK]'))
-    raw.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
-    raw.decoder = decoders.ByteLevel()
-    raw.train_from_iterator(
-        [prefix(r) + r['latex_code'] for r in train],
-        trainers.BpeTrainer(vocab_size=512, special_tokens=['[UNK]', '[PAD]', '[EOS]'],
-                            initial_alphabet=pre_tokenizers.ByteLevel.alphabet()),
-    )
-    tok = PreTrainedTokenizerFast(tokenizer_object=raw, unk_token='[UNK]',
-                                 pad_token='[PAD]', eos_token='[EOS]', model_max_length=256)
+    if args.resume_from:
+        source = Path(args.resume_from)
+        train = [json.loads(line) for line in (source / 'train.jsonl').read_text().splitlines()]
+        val = [json.loads(line) for line in (source / 'val.jsonl').read_text().splitlines()]
+        tok = PreTrainedTokenizerFast.from_pretrained(source, local_files_only=True)
+    else:
+        raw = Tokenizer(models.BPE(unk_token='[UNK]'))
+        raw.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+        raw.decoder = decoders.ByteLevel()
+        raw.train_from_iterator(
+            [prefix(r) + r['latex_code'] for r in train],
+            trainers.BpeTrainer(vocab_size=512, special_tokens=['[UNK]', '[PAD]', '[EOS]'],
+                                initial_alphabet=pre_tokenizers.ByteLevel.alphabet()),
+        )
+        tok = PreTrainedTokenizerFast(tokenizer_object=raw, unk_token='[UNK]',
+                                     pad_token='[PAD]', eos_token='[EOS]', model_max_length=256)
     def encode(r):
         p = tok.encode(prefix(r), add_special_tokens=False)
         response = tok.encode(r['latex_code'], add_special_tokens=False) + [tok.eos_token_id]
@@ -72,18 +88,54 @@ def main():
             'attention_mask': torch.tensor([[1]*len(ids)+[0]*(width-len(ids)) for ids, _ in examples]),
         }
 
-    model = GPT2LMHeadModel(GPT2Config(
-        vocab_size=len(tok), n_positions=256, n_embd=96, n_layer=2, n_head=4,
-        bos_token_id=tok.eos_token_id, eos_token_id=tok.eos_token_id,
-        pad_token_id=tok.pad_token_id,
-    ))
+    if args.resume_from:
+        model = GPT2LMHeadModel.from_pretrained(args.resume_from, local_files_only=True)
+    else:
+        model = GPT2LMHeadModel(GPT2Config(
+            vocab_size=len(tok), n_positions=256, n_embd=96, n_layer=2, n_head=4,
+            bos_token_id=tok.eos_token_id, eos_token_id=tok.eos_token_id,
+            pad_token_id=tok.pad_token_id,
+        ))
     heldout = batch(val)
     def validation_loss():
         model.eval()
         with torch.no_grad():
             return model(**heldout).loss.item()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from src.utils.latex_utils import validate_latex
+
+    def generation_metrics():
+        model.eval()
+        samples = []
+        for record in val:
+            inputs = tok(prefix(record), return_tensors='pt', add_special_tokens=False)
+            with torch.no_grad():
+                generated = model.generate(**inputs, max_new_tokens=150, do_sample=False)
+            text = tok.decode(generated[0][inputs['input_ids'].shape[1]:], skip_special_tokens=True)
+            fields = {}
+            for field in ('title', 'author', 'section'):
+                pattern = r'\\' + field + r'\{([^}]*)\}'
+                fields[field] = (re.findall(pattern, text) == re.findall(pattern, record['latex_code']))
+            samples.append({
+                'prompt': record['prompt'], 'output': text,
+                'structurally_valid': validate_latex(text)[0],
+                'exact_match': text.strip() == record['latex_code'].strip(),
+                'fields_match': fields,
+            })
+        count = len(samples)
+        return {
+            'count': count,
+            'structural_validity': sum(s['structurally_valid'] for s in samples) / count,
+            'exact_match_rate': sum(s['exact_match'] for s in samples) / count,
+            'field_accuracy': {f: sum(s['fields_match'][f] for s in samples) / count
+                               for f in ('title', 'author', 'section')},
+            'samples': samples,
+        }
+
     before = validation_loss()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=0.001)
+    generation_before = generation_metrics()
+    print('Generation before:', {k: v for k, v in generation_before.items() if k != 'samples'}, flush=True)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
     start = time.monotonic()
     history = []
     print(f'Parameters: {model.num_parameters():,}; train: {len(train)}; validation: {len(val)}', flush=True)
@@ -101,6 +153,8 @@ def main():
             print(json.dumps(point), flush=True)
     after = validation_loss()
     elapsed = time.monotonic() - start
+    generation_after = generation_metrics()
+    print('Generation after:', {k: v for k, v in generation_after.items() if k != 'samples'}, flush=True)
     model.eval()
     prompt = prefix(val[0])
     inputs = tok(prompt, return_tensors='pt', add_special_tokens=False)
@@ -114,6 +168,9 @@ def main():
         (out / f'{split}.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows))
     report = {
         'kind': 'tiny randomly initialized GPT-2, full-parameter CPU training',
+        'resume_from': args.resume_from, 'optimizer_restarted': bool(args.resume_from),
+        'learning_rate': args.learning_rate,
+        'generation_before': generation_before, 'generation_after': generation_after,
         'seed': 42, 'parameters': model.num_parameters(), 'steps': args.steps,
         'train_examples': len(train), 'validation_examples': len(val),
         'initial_validation_loss': before, 'final_validation_loss': after,
