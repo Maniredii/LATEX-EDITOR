@@ -199,3 +199,19 @@ PDF compilation is disabled unless explicitly enabled with `--enable-compilation
 Only enable it for trusted input in an isolated environment: disabling shell
 escape does not make TeX a sandbox. A CPU-only GitHub Actions workflow now runs
 unit tests and checks frozen benchmark reproducibility without model downloads.
+
+### Folio workspace UI
+
+The demo now uses a responsive two-panel workspace with local-only styling:
+
+- Guided article/report/book briefs with editable prompts and three working starters.
+- Syntax-highlighted, editable source with built-in copy/download controls.
+- A document outline (explicitly not a rendered PDF), line/character statistics,
+  and contextual generation/error states.
+- Edit-aware exports: changing source clears stale file links; **Re-check & export**
+  validates and exports the current text. **Clear draft** resets the output.
+- Accessible field labels, visible focus indicators, mobile stacking and an
+  experimental-model notice. No remote fonts or external design assets.
+
+Run `python src/inference/app.py` and open the live preview. These are interface
+improvements only; the model's limitations and opt-in PDF policy are unchanged.
