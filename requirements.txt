@@ -20,3 +20,5 @@ rouge-score>=0.1.2
 
 # Dev
 pytest>=8.0.0
+
+httpx>=0.27.0  # HTTP API tests

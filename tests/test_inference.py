@@ -62,3 +62,13 @@ def test_compact_model_detection_and_default(tmp_path, monkeypatch):
     (checkpoint / 'config.json').write_text('{"model_type":"gpt2","n_embd":96}')
     assert app.default_model() == str(checkpoint)
     assert app.is_compact_model(str(checkpoint))
+
+
+def test_default_prefers_completed_newer_stage(tmp_path, monkeypatch):
+    from src.inference import app
+    monkeypatch.setattr(app, 'ROOT', tmp_path)
+    for stage in (5, 6):
+        checkpoint = tmp_path / f'outputs/small-training-stage{stage}'
+        checkpoint.mkdir(parents=True)
+        (checkpoint / 'config.json').write_text('{"model_type":"gpt2","n_embd":96}')
+    assert app.default_model().endswith('small-training-stage6')

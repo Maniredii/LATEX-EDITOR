@@ -10,10 +10,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install pytest pyyaml
+      - run: python -m pip install pytest pyyaml fastapi httpx
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: python -m pytest tests/ -q
+      - run: node --test tests/*.test.cjs
       - run: python -m compileall -q src scripts
-      - run: bash -n scripts/run_pipeline.sh scripts/run_more_training.sh
+      - run: bash -n scripts/run*.sh
       - name: Verify frozen benchmark reproducibility
         run: |
           python scripts/build_fresh_benchmark.py
