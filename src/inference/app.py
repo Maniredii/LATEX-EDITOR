@@ -1,4 +1,4 @@
-"""A guided, local-first LaTeX workspace.
+"""A browser-local LaTeX workspace with plain HTTP model requests.
 
     python src/inference/app.py
     python src/inference/app.py --model outputs/small-training-stage5
@@ -316,14 +316,20 @@ def build_app(model_name: str, adapter: str | None, enable_compilation=False):
 
 
 def main():
-    import gradio as gr
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model', default=default_model())
     parser.add_argument('--adapter', default=None)
     parser.add_argument('--port', type=int, default=7860)
     parser.add_argument('--host', default='0.0.0.0')
     parser.add_argument('--enable-compilation', action='store_true')
+    parser.add_argument('--legacy-gradio', action='store_true', help='Use the old connection-dependent research UI')
     args = parser.parse_args()
+    if not args.legacy_gradio:
+        import uvicorn
+        from src.inference.web import create_app
+        uvicorn.run(create_app(args.model, args.adapter, args.enable_compilation), host=args.host, port=args.port)
+        return 0
+    import gradio as gr
     launch_options = workspace_appearance() if 'css' in inspect.signature(gr.Blocks.launch).parameters else {}
     build_app(args.model, args.adapter, args.enable_compilation).queue().launch(
         server_name=args.host, server_port=args.port, **launch_options,

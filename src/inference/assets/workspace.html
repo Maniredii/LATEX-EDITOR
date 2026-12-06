@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Folio · LaTeX workspace</title>
+  <link rel="stylesheet" href="assets/editor.css">
+  <script src="assets/editor.js" defer></script>
+</head>
+<body>
+<main>
+  <header id="masthead">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">f</span><div><div class="brand-name">folio<span>.</span></div><div class="brand-caption">THE LATEX WORKSPACE</div></div></div>
+    <div class="header-right"><span>A little less syntax. A little more substance.</span><span class="engine-pill" id="connection-status" role="status">Browser-local editing</span></div>
+  </header>
+  <section id="intro"><div><div class="eyebrow">YOUR IDEAS, WELL COMPOSED</div><h1>From a thought to<br><em>a typeset page.</em></h1><p>Start with a brief. Shape the source. Make it your own.</p></div><div class="intro-note">Typing stays in your browser.<br>The model is only a click away.</div></section>
+  <section id="workspace" aria-label="Document workspace">
+    <aside id="brief-panel" class="panel">
+      <div class="panel-heading"><span class="step-number">01</span><div><h2>Set the direction</h2><p>A few details for your first draft.</p></div></div>
+      <fieldset id="document-type"><legend>Document type</legend><label><input type="radio" name="kind" value="Article"> Article</label><label><input type="radio" name="kind" value="Report" checked> Report</label><label><input type="radio" name="kind" value="Book"> Book</label></fieldset>
+      <div class="field-pair"><label>Document title<input id="document-title" maxlength="1000" value="Ecology" placeholder="e.g. Ecology"></label><label>Author<input id="document-author" maxlength="1000" value="Priya" placeholder="e.g. Priya"></label></div>
+      <div class="field-pair"><label>First section<select id="section"><option>Overview</option><option>Introduction</option></select></label><label>Body style<select id="body-style"><option>Paragraph</option><option selected>Bullets</option></select></label></div>
+      <label class="prompt-label">Your brief · editable<textarea id="prompt-input" maxlength="16000" rows="5" placeholder="Describe the document you have in mind…"></textarea></label>
+      <button id="generate-btn" class="primary">Generate document ↗</button>
+      <p class="microcopy">Creates editable LaTeX, not a finished PDF.<br>You can keep editing while the model works.</p>
+      <div class="eyebrow starter-heading">OR START WITH A LITTLE INSPIRATION</div>
+      <div class="preset-row"><button data-preset="Research note">Research note</button><button data-preset="Project report">Project report</button><button data-preset="Book outline">Book outline</button></div>
+      <details id="technical-details"><summary>A note on this model</summary><p id="model-note">Model information is available when the server is reachable. Editing, importing and source downloads work without it.</p></details>
+    </aside>
+    <section id="editor-panel" class="panel" aria-labelledby="editor-heading">
+      <div class="panel-heading"><span class="step-number">02</span><div><h2 id="editor-heading">Your document, taking shape</h2><p>Editable source. Nothing hidden behind the page.</p></div></div>
+      <div class="tabs" role="tablist" aria-label="Document view"><button id="source-tab" role="tab" aria-selected="true" aria-controls="source-view" tabindex="0">LaTeX source</button><button id="highlight-tab" role="tab" aria-selected="false" aria-controls="highlight-view" tabindex="-1">Highlighted source</button><button id="outline-tab" role="tab" aria-selected="false" aria-controls="outline-view" tabindex="-1">Document outline</button></div>
+      <section id="source-view" role="tabpanel" aria-labelledby="source-tab"><label class="editor-hint" for="source-editor">Plain-text editor · paste, type or import your source</label><textarea id="source-editor" maxlength="131072" rows="17" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editable LaTeX source"></textarea></section>
+      <section id="highlight-view" role="tabpanel" aria-labelledby="highlight-tab" hidden><pre id="highlighted-source" aria-label="Read-only highlighted source"></pre></section>
+      <section id="outline-view" role="tabpanel" aria-labelledby="outline-tab" hidden><div id="document-outline"></div></section>
+      <div class="editor-bottom"><span id="document-stats">No document yet · UTF-8 · .tex</span><div><button id="clear-btn" class="text-button">Clear draft</button><button id="review-btn">Check structure</button></div></div>
+      <div class="editor-tools"><button id="import-source" type="button">Import .tex</button><input id="source-file" type="file" accept=".tex,text/plain" hidden><button id="copy-btn">Copy source</button><span id="save-status" role="status">Saved in this browser</span></div>
+      <div id="validation-status" class="status-card" role="status" aria-live="polite"><span class="status-icon" aria-hidden="true">✓</span><div><strong>Ready when you are</strong><p>Your draft stays editable—even if the model server disconnects.</p></div></div>
+      <div id="pending-draft" class="pending-card" hidden><p>A generated draft is ready. Your edits were kept.</p><button id="use-generated-btn">Use generated draft</button><button id="dismiss-generated-btn">Keep my edits</button></div>
+      <div class="downloads" id="downloads"><button id="download-source" disabled>Download source · .tex ↓</button><button id="download-pdf" hidden>Compile PDF ↓</button></div>
+      <p class="microcopy" id="pdf-note">PDF compilation is off. Open your source in Overleaf or a local TeX editor.</p>
+    </section>
+  </section>
+  <aside id="capabilities"><strong>Small model. Clear boundaries.</strong><p id="capability-note">AI-generated content needs review. Structural validity does not establish correctness.</p></aside>
+  <footer><span>FOLIO / An experimental LaTeX workspace</span><span>Local drafts. Explicit server requests. No streaming connection needed to type.</span></footer>
+</main>
+</body>
+</html>

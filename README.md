@@ -30,7 +30,7 @@ python src/training/evaluate.py --data data/processed/test.jsonl --adapter outpu
 # 6. Generate a document from a prompt
 python src/inference/generate.py --prompt "Create a resume for Alice Johnson" --adapter outputs/latex-lora --output output.tex
 
-# 7. Or launch the Gradio demo
+# 7. Or launch the browser-local workspace
 python src/inference/app.py --adapter outputs/latex-lora
 ```
 
@@ -52,7 +52,7 @@ src/
   dataset/          build_dataset.py (template -> prompt/LaTeX pairs),
                     validate.py (structural LaTeX validation)
   training/         train.py (SFT + LoRA), evaluate.py (compile rate, BLEU)
-  inference/        generate.py (CLI), app.py (Gradio demo)
+  inference/        generate.py (CLI), app.py (browser-local workspace)
   utils/            latex_utils.py (validation, sanitization, compilation)
 scripts/            run_pipeline.sh
 tests/              pytest unit tests
@@ -112,7 +112,7 @@ back from BF16 to FP16 on GPUs such as the T4.
 - Reference-only evaluation scores are sanity checks, **not trained-model
   accuracy**. Template variants are not a diverse, independently held-out
   benchmark; review and diversify the data before production training.
-- The Gradio interface serves successfully, but generating documents requires
+- The workspace serves successfully, but generating documents requires
   model weights. No production adapter is included.
 - Full Qwen GPU training and PDF compilation have not been verified here:
   this sandbox has no GPU or TeX engine and cannot access HuggingFace.
@@ -205,11 +205,11 @@ unit tests and checks frozen benchmark reproducibility without model downloads.
 The demo now uses a responsive two-panel workspace with local-only styling:
 
 - Guided article/report/book briefs with editable prompts and three working starters.
-- Syntax-highlighted, editable source with built-in copy/download controls.
+- Native editable source, a read-only highlighted tab, and browser-local copy/download controls.
 - A document outline (explicitly not a rendered PDF), line/character statistics,
   and contextual generation/error states.
-- Edit-aware exports: changing source clears stale file links; **Re-check & export**
-  validates and exports the current text. **Clear draft** resets the output.
+- Source downloads always contain the current text. **Check structure** explicitly
+  asks the server to validate it. **Clear draft** can be undone until the next edit.
 - Accessible field labels, visible focus indicators, mobile stacking and an
   experimental-model notice. No remote fonts or external design assets.
 
@@ -219,10 +219,11 @@ improvements only; the model's limitations and opt-in PDF policy are unchanged.
 ### Editor reliability fixes and phase 6
 
 The main source editor now uses a native text area; **Highlighted source** is a
-read-only companion tab. Failed generation preserves existing work, editing is
-locked while generation/export runs, paste changes invalidate old file links,
-and **Import .tex** loads UTF-8 source files up to 128 KiB. Import errors do not
-erase the draft.
+read-only companion tab. Failed generation preserves existing work. Editing,
+importing, copying, downloading and local autosave no longer use server callbacks.
+You can edit while generating; a late response offers a separate draft rather
+than overwriting your changes. **Import .tex** reads UTF-8 files up to 128 KiB
+locally, and import errors do not erase the draft.
 
 Another 3,000 CPU steps trained on 6,912 new structured synthetic pairs, with
 25% previous-training-data replay and validation-only best-checkpoint selection.
@@ -249,3 +250,32 @@ NODE_PATH=/tmp/folio-browser/node_modules node scripts/check_editor.cjs
 The browser script defaults to `http://127.0.0.1:7860/` on the same machine as
 the running app; set `FOLIO_URL` for another deployment. This is test tooling,
 not a browser-facing service URL in the app.
+
+### Fix for “connection to the server was lost” while typing
+
+**Hard-refresh once after this update** to remove the old Gradio runtime from an
+already-open tab. The default app now uses static HTML/JavaScript plus ordinary
+FastAPI HTTP endpoints—not Gradio event streams. The command stays the same:
+
+```bash
+python src/inference/app.py
+```
+
+Typing, deleting, guided fields, outlining, import, copy, `.tex` export and
+local draft recovery make **zero API requests**. Once loaded, the editor keeps
+working during a network outage. Drafts are stored in this browser's local
+storage for the current origin; they are not uploaded or used for training.
+For sensitive documents, remember that another user of the same browser profile
+may be able to recover the local draft. Clearing the source also saves its empty
+state; browser storage can be removed through browser site settings.
+
+Only explicit Generate, Check structure and optional Compile PDF actions use
+the backend. Failure preserves the draft and provides a retryable message.
+This shared fix applies to every local model or adapter; **model retraining is
+not needed for connectivity**. Generation still requires working model weights
+and suitable hardware. The old research UI is opt-in via `--legacy-gradio`.
+See [connectivity diagnosis and verification](docs/editor-connectivity.md).
+
+Tests now include `python -m pytest tests/ -q`, browser-local helper tests with
+`node --test tests/editor-client.test.cjs`, and the optional browser regression
+above, including API-blocked and fully offline editing.
