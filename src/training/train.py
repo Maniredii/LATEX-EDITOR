@@ -157,6 +157,14 @@ def main() -> int:
     else:
         max_steps = -1
 
+    # T4 GPUs lack native BF16 support; use FP16 for QLoRA instead.
+    if torch.cuda.is_available() and not torch.cuda.is_bf16_supported():
+        if cfg.get("bf16") or model_cfg.get("torch_dtype") == "bfloat16":
+            cfg["bf16"] = False
+            cfg["fp16"] = True
+            model_cfg["torch_dtype"] = "float16"
+            print("GPU does not support BF16; using FP16.")
+
     train_records = load_jsonl(cfg["train_file"])
     val_records = load_jsonl(cfg["val_file"]) if Path(cfg["val_file"]).exists() else []
     print(f"train records: {len(train_records)}, val records: {len(val_records)}")
@@ -178,7 +186,7 @@ def main() -> int:
         load_kwargs["quantization_config"] = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
-            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_compute_dtype=load_kwargs["torch_dtype"],
         )
     model = AutoModelForCausalLM.from_pretrained(
         model_cfg["base_model"], **load_kwargs
@@ -223,8 +231,8 @@ def main() -> int:
                * cfg["gradient_accumulation_steps"])
         ),
     )
-    total_steps = steps_per_epoch * cfg["num_train_epochs"]
-    warmup_steps = max(1, int(cfg.get("warmup_ratio", 0.03) * total_steps))
+    total_steps = max_steps if max_steps > 0 else steps_per_epoch * cfg["num_train_epochs"]
+    warmup_steps = max(0, int(cfg.get("warmup_ratio", 0.03) * total_steps))
 
     training_args = TrainingArguments(
         output_dir=cfg["output_dir"],
@@ -239,6 +247,7 @@ def main() -> int:
         weight_decay=cfg.get("weight_decay", 0.01),
         logging_steps=cfg.get("logging_steps", 10),
         save_steps=cfg.get("save_steps", 100),
+        eval_strategy="steps" if val_examples else "no",
         eval_steps=cfg.get("eval_steps", 100) if val_examples else 10**9,
         bf16=cfg.get("bf16", False),
         fp16=cfg.get("fp16", False),

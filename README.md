@@ -34,7 +34,7 @@ python src/inference/generate.py --prompt "Create a resume for Alice Johnson" --
 python src/inference/app.py --adapter outputs/latex-lora
 ```
 
-Or run steps 1–4 in one go:
+After installing dependencies, run dataset building, validation and training together:
 
 ```bash
 bash scripts/run_pipeline.sh            # full training (GPU)
@@ -94,3 +94,25 @@ Categories: `resume`, `research_paper`, `thesis`, `report`, `presentation`,
 pip install pytest pyyaml
 pytest tests/ -v
 ```
+
+## GPU training notebook
+
+Open [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) in Google
+Colab and select a GPU runtime. The notebook checks out the implementation
+branch, builds approximately 5,000 template-based examples, trains a QLoRA
+adapter, evaluates it, and lets you download it. Training automatically falls
+back from BF16 to FP16 on GPUs such as the T4.
+
+## Verification status and limitations
+
+- 15 unit tests pass. The larger generated dataset contains 4,992 structurally
+  valid examples (the builder allocates equal counts across 12 categories).
+- CPU smoke training completed with a tiny randomly initialized local model.
+  This checks plumbing, not document-generation quality.
+- Reference-only evaluation scores are sanity checks, **not trained-model
+  accuracy**. Template variants are not a diverse, independently held-out
+  benchmark; review and diversify the data before production training.
+- The Gradio interface serves successfully, but generating documents requires
+  model weights. No production adapter is included.
+- Full Qwen GPU training and PDF compilation have not been verified here:
+  this sandbox has no GPU or TeX engine and cannot access HuggingFace.
